@@ -7,7 +7,7 @@ package is pure: no I/O, no clock, no global state.
 |---|---|
 | `money` | amounts in cents, exact split, proportions in basis points |
 | `calendar` | days and months without a time zone |
-| `category` | built-in and custom categories |
+| `category` | 22 built-in categories, and the custom ones |
 | `flow` | money that comes in or goes out |
 
 ## Architecture
