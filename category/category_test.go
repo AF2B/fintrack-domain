@@ -2,6 +2,7 @@ package category_test
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -12,9 +13,12 @@ import (
 
 func TestEveryBuiltinRoundTrips(t *testing.T) {
 	builtins := category.Builtins()
-	require.Len(t, builtins, 8)
+	labels := make(map[string]bool, len(builtins))
 
 	for _, info := range builtins {
+		require.False(t, labels[strings.ToLower(info.Label)], "%s is there twice", info.Label)
+		labels[strings.ToLower(info.Label)] = true
+		require.NotEmpty(t, info.Icon)
 		parsed, err := category.Parse(info.ID.String())
 		require.NoError(t, err)
 		require.Equal(t, info.ID, parsed)
@@ -22,6 +26,26 @@ func TestEveryBuiltinRoundTrips(t *testing.T) {
 		_, isCustom := parsed.CustomID()
 		require.False(t, isCustom)
 	}
+}
+
+// What is already stored, in databases and backups, must keep its meaning.
+func TestStoredIdentifiersStay(t *testing.T) {
+	for _, stored := range []string{
+		"moradia", "alimentacao", "transporte", "saude", "educacao", "lazer", "assinatura", "outro",
+	} {
+		_, err := category.Parse(stored)
+		require.NoError(t, err, stored)
+	}
+}
+
+func TestIncomeCategories(t *testing.T) {
+	var income []string
+	for _, info := range category.Builtins() {
+		if info.Income {
+			income = append(income, info.Label)
+		}
+	}
+	require.Equal(t, []string{"Salário", "Renda extra"}, income)
 }
 
 func TestBuiltinsCannotBeChanged(t *testing.T) {

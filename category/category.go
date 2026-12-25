@@ -19,15 +19,30 @@ var ErrUnknownCategory = errors.New("unknown category")
 // Other is the built-in category of what fits nowhere else.
 var Other = ID{value: "outro"}
 
-// builtins is the single source of the built-in categories, in display order.
+// builtins is the single source of the built-in categories, in display order:
+// what a person spends, then what a person receives, then the rest.
 var builtins = [...]Info{
 	{ID: ID{value: "moradia"}, Label: "Moradia", Icon: "🏠"},
+	{ID: ID{value: "contas"}, Label: "Contas de casa", Icon: "💡"},
+	{ID: ID{value: "mercado"}, Label: "Mercado", Icon: "🛒"},
 	{ID: ID{value: "alimentacao"}, Label: "Alimentação", Icon: "🍽️"},
 	{ID: ID{value: "transporte"}, Label: "Transporte", Icon: "🚗"},
 	{ID: ID{value: "saude"}, Label: "Saúde", Icon: "🏥"},
 	{ID: ID{value: "educacao"}, Label: "Educação", Icon: "📚"},
+	{ID: ID{value: "filhos"}, Label: "Filhos", Icon: "🧸"},
+	{ID: ID{value: "pets"}, Label: "Pets", Icon: "🐾"},
+	{ID: ID{value: "vestuario"}, Label: "Vestuário", Icon: "👕"},
+	{ID: ID{value: "beleza"}, Label: "Beleza", Icon: "💇"},
 	{ID: ID{value: "lazer"}, Label: "Lazer", Icon: "🎮"},
 	{ID: ID{value: "assinatura"}, Label: "Assinatura", Icon: "📱"},
+	{ID: ID{value: "viagem"}, Label: "Viagem", Icon: "✈️"},
+	{ID: ID{value: "presentes"}, Label: "Presentes", Icon: "🎁"},
+	{ID: ID{value: "impostos"}, Label: "Impostos", Icon: "🧾"},
+	{ID: ID{value: "seguros"}, Label: "Seguros", Icon: "🛡️"},
+	{ID: ID{value: "dividas"}, Label: "Dívidas", Icon: "💳"},
+	{ID: ID{value: "investimentos"}, Label: "Investimentos", Icon: "📈"},
+	{ID: ID{value: "salario"}, Label: "Salário", Icon: "💰", Income: true},
+	{ID: ID{value: "renda-extra"}, Label: "Renda extra", Icon: "💼", Income: true},
 	{ID: Other, Label: "Outro", Icon: "📦"},
 }
 
@@ -41,6 +56,8 @@ type Info struct {
 	ID    ID     `json:"id"`
 	Label string `json:"label"`
 	Icon  string `json:"icon"`
+	// Income tells that the category only makes sense for money that comes in.
+	Income bool `json:"income,omitempty"`
 }
 
 // Builtins returns every built-in category, in display order.
