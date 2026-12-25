@@ -9,15 +9,34 @@ package is pure: no I/O, no clock, no global state.
 | `calendar` | days and months without a time zone |
 | `category` | 22 built-in categories, and the custom ones |
 | `flow` | money that comes in or goes out |
+| `table` | reads spreadsheets: `.xlsx`, `.xlsm`, `.xls`, `.csv`, `.tsv`, `.txt` |
 
 ## Architecture
 
-No package here imports another one, and the services import only what they use.
+Only `table` imports others here, `money` and `calendar`. The services import only
+what they use.
 
 ```mermaid
 flowchart LR
   every["ledger, goals,<br/>reporting, gateway"] --> money & calendar & category
   most["ledger, reporting,<br/>gateway"] --> flow
+  files["ledger, goals"] --> table
+  table --> money & calendar
+```
+
+How `table` finds out what a file is. The name does not count, because banks give
+the name `.xls` to a page or to a text:
+
+```mermaid
+flowchart TD
+  start(["Content of the file"]) --> signature{{"How does it start?"}}
+  signature -->|zip| new["Excel since 2007<br/>.xlsx, .xlsm"]
+  signature -->|compound file| old["Excel 97 to 2003<br/>.xls"]
+  signature -->|anything else| encoding["Encoding: UTF-8, UTF-16<br/>or Windows-1252"]
+  encoding --> tag{{"Starts with a tag?"}}
+  tag -->|yes| page["Table of a page"]
+  tag -->|no| separated["Text: the separator is the one<br/>that divides the most lines alike"]
+  new & old & page & separated --> sheets(["Visible sheets,<br/>with the lines that have content"])
 ```
 
 How `Split` divides an amount without losing a cent:
@@ -37,6 +56,10 @@ flowchart TD
   the parts always add up to the total.
 - **A day that does not exist becomes the last one of the month**: January 31
   plus one month is February 28 or 29.
+- **A spreadsheet is never guessed in silence.** `1.234` is a thousand unless its
+  column shows otherwise, and `04/05` is the fourth of May unless some date of the
+  column only makes sense with the month first. What stays unclear is refused, and
+  no amount is rounded.
 
 ## Development
 
@@ -49,7 +72,7 @@ Tags are `v1`, `v2`, `v3`... Go modules only resolve semantic versions, so a
 service requires the commit of the tag:
 
 ```bash
-go get github.com/AF2B/fintrack-domain@$(git ls-remote https://github.com/AF2B/fintrack-domain.git 'refs/tags/v2^{}' | cut -f1)
+go get github.com/AF2B/fintrack-domain@$(git ls-remote https://github.com/AF2B/fintrack-domain.git 'refs/tags/v4^{}' | cut -f1)
 ```
 
 The implementation before `v2` was written in OCaml and lives on
