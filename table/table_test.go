@@ -1,0 +1,218 @@
+package table_test
+
+import (
+	"bytes"
+	"encoding/binary"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+	"unicode/utf16"
+
+	"github.com/stretchr/testify/require"
+	"github.com/xuri/excelize/v2"
+
+	"github.com/AF2B/fintrack-domain/money"
+	"github.com/AF2B/fintrack-domain/table"
+)
+
+// The files .xls of testdata were written by another program (xlwt), with
+// synthetic data.
+func TestOldWorkbook(t *testing.T) {
+	const entries = 700
+	sheets := read(t, file(t, "entries.xls"))
+
+	require.Len(t, sheets, 2, "the hidden sheet stays out")
+	require.Equal(t, "Lançamentos", sheets[0].Name)
+	rows := sheets[0].Rows
+	require.True(t, len(rows) == entries+3, "title, header, entries and formulas")
+	require.Equal(t, 3, rows[1].Number)
+	require.Equal(t, []string{"Data", "Descrição", "Categoria", "Tipo", "Valor", "Notas"}, texts(rows[1]))
+
+	dates, amounts := sheets[0].DatesOf(0), sheets[0].AmountsOf(4)
+	want := []money.Cents{1234, 123400, 150000055, 10}
+	for index := range entries {
+		row := &rows[index+2]
+		repeated := "ção"
+		if index%3 == 0 {
+			repeated = "Привет €"
+		}
+		require.Equal(t,
+			strings.TrimSpace(fmt.Sprintf("Compra número %d %s", index, strings.Repeat(repeated, 1+index%9))),
+			row.Cell(1).Text)
+		date, valid := dates.Parse(row.Cell(0))
+		require.True(t, valid)
+		require.Equal(t, fmt.Sprintf("2026-04-%02d", index%30+1), date.String())
+		amount, valid := amounts.Parse(row.Cell(4))
+		require.True(t, valid)
+		require.Equal(t, want[index%len(want)], amount)
+	}
+	formulas := rows[len(rows)-1]
+	require.Equal(t, []string{"", "Total", "", "", "12.5"}, texts(formulas))
+}
+
+func TestOldWorkbookCountsFrom1904(t *testing.T) {
+	sheet := read(t, file(t, "from1904.xls"))[0]
+
+	date, valid := sheet.DatesOf(0).Parse(sheet.Rows[2].Cell(0))
+
+	require.True(t, valid)
+	require.Equal(t, "2026-04-01", date.String())
+}
+
+func TestWorkbook(t *testing.T) {
+	workbook := excelize.NewFile()
+	require.NoError(t, workbook.SetSheetRow("Sheet1", "A2", &[]any{"1.234", 1.234, 1234.5, "  texto\u00a0"}))
+	_, err := workbook.NewSheet("Oculta")
+	require.NoError(t, err)
+	require.NoError(t, workbook.SetSheetVisible("Oculta", false))
+	content, err := workbook.WriteToBuffer()
+	require.NoError(t, err)
+
+	sheets := read(t, content.Bytes())
+
+	require.Len(t, sheets, 1)
+	require.Equal(t, []table.Row{{Number: 2, Cells: []table.Cell{
+		{Text: "1.234"}, {Text: "1.234", IsNumber: true}, {Text: "1234.5", IsNumber: true}, {Text: "texto"},
+	}}}, sheets[0].Rows)
+}
+
+func TestSeparatedTexts(t *testing.T) {
+	want := [][]string{{"Data", "Descrição", "Valor"}, {"15/04/2026", "Pão, café", "10,50"}}
+	windows := strings.NewReplacer("ç", "\xe7", "ã", "\xe3", "é", "\xe9")
+	const semicolons = "Data;Descrição;Valor\n15/04/2026;Pão, café;10,50\n"
+	tests := map[string]string{
+		"semicolon":     semicolons,
+		"comma":         "Data,Descrição,Valor\r\n15/04/2026,\"Pão, café\",\"10,50\"\r\n",
+		"tab":           "Data\tDescrição\tValor\n15/04/2026\tPão, café\t10,50",
+		"bar":           "Data|Descrição|Valor\n15/04/2026|Pão, café|10,50",
+		"named by hint": "sep=;\r\n" + semicolons,
+		"mark of UTF-8": "\xef\xbb\xbf" + semicolons,
+		"Windows":       windows.Replace(semicolons),
+		"UTF-16":        "\xff\xfe" + utf16Text(semicolons),
+	}
+	for name, content := range tests {
+		t.Run(name, func(t *testing.T) {
+			rows := read(t, []byte(content))[0].Rows
+			require.Len(t, rows, len(want))
+			for index := range rows {
+				require.Equal(t, want[index], texts(rows[index]))
+			}
+		})
+	}
+}
+
+// The line of a problem must be the one that the person sees.
+func TestTextKeepsTheNumberOfTheLine(t *testing.T) {
+	rows := read(t, []byte("sep=;\nBanco Exemplo\n\nData;Valor\n;\n1;2\n"))[0].Rows
+
+	numbers := make([]int, len(rows))
+	for index := range rows {
+		numbers[index] = rows[index].Number
+	}
+	require.Equal(t, []int{2, 4, 6}, numbers)
+}
+
+func TestPage(t *testing.T) {
+	const page = `<html><head><style>td{color:red}</style></head><body><table>
+<tr><th>Data<th>Descri&ccedil;&atilde;o<th>Valor</tr>
+<tr><td>15/04/2026</td><td><b>P&atilde;o</b><br>caf&eacute;</td><td>&nbsp;10,50</td></tr></table>`
+
+	rows := read(t, []byte(page))[0].Rows
+
+	require.Len(t, rows, 2)
+	require.Equal(t, []string{"Data", "Descrição", "Valor"}, texts(rows[0]))
+	require.Equal(t, []string{"15/04/2026", "Pão café", "10,50"}, texts(rows[1]))
+}
+
+func TestReadRefuses(t *testing.T) {
+	long := strings.Repeat("a;b\n", table.MaxRows+1)
+	tests := map[string]struct {
+		content []byte
+		want    error
+	}{
+		"page without table": {[]byte("<html><p>x</p></html>"), table.ErrUnreadable},
+		"binary":             {[]byte("a\x00b"), table.ErrUnreadable},
+		"broken workbook":    {[]byte("PK\x03\x04 broken"), table.ErrUnreadable},
+		"broken old":         {[]byte("\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1 broken"), table.ErrUnreadable},
+		"protected":          {protected(t), table.ErrProtected},
+		"too long":           {[]byte(long), table.ErrTooLong},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := table.Read(test.content)
+			require.ErrorIs(t, err, test.want)
+		})
+	}
+}
+
+func FuzzRead(f *testing.F) {
+	// The small file: one with hundreds of lines makes the search too slow.
+	content, err := os.ReadFile("testdata/from1904.xls")
+	require.NoError(f, err)
+	f.Add(content)
+	f.Add([]byte("Data;Valor\n1;2"))
+	f.Add([]byte("<table><tr><td>x"))
+	f.Fuzz(func(t *testing.T, content []byte) {
+		sheets, err := table.Read(content)
+		if err != nil {
+			return
+		}
+		for index := range sheets {
+			last := 0
+			for _, row := range sheets[index].Rows {
+				require.Greater(t, row.Number, last, "lines in order")
+				require.NotEmpty(t, row.Cells)
+				last = row.Number
+			}
+		}
+	})
+}
+
+func BenchmarkReadText(b *testing.B) {
+	content := []byte("Data;Descrição;Valor\n" + strings.Repeat("15/04/2026;Mercado;1.234,56\n", 10_000))
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := table.Read(content); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func read(t *testing.T, content []byte) []table.Sheet {
+	t.Helper()
+	sheets, err := table.Read(content)
+	require.NoError(t, err)
+	return sheets
+}
+
+func file(t *testing.T, name string) []byte {
+	t.Helper()
+	content, err := os.ReadFile("testdata/" + name)
+	require.NoError(t, err)
+	return content
+}
+
+func protected(t *testing.T) []byte {
+	t.Helper()
+	var content bytes.Buffer
+	require.NoError(t, excelize.NewFile().Write(&content, excelize.Options{Password: "test"}))
+	return content.Bytes()
+}
+
+func texts(row table.Row) []string {
+	values := make([]string, len(row.Cells))
+	for index, cell := range row.Cells {
+		values[index] = cell.Text
+	}
+	return values
+}
+
+func utf16Text(text string) string {
+	units := utf16.Encode([]rune(text))
+	content := make([]byte, 0, 2*len(units))
+	for _, unit := range units {
+		content = binary.LittleEndian.AppendUint16(content, unit)
+	}
+	return string(content)
+}

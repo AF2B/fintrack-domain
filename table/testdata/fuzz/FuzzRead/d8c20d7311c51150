@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("<td>>\x03\x03\x03\x03\x03\x03\x03<@r>\x80BB<trB><tr>d")
