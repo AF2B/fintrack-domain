@@ -10,6 +10,27 @@ package is pure: no I/O, no clock, no global state.
 | `category` | built-in and custom categories |
 | `flow` | money that comes in or goes out |
 
+## Architecture
+
+No package here imports another one, and the services import only what they use.
+
+```mermaid
+flowchart LR
+  every["ledger, goals,<br/>reporting, gateway"] --> money & calendar & category
+  most["ledger, reporting,<br/>gateway"] --> flow
+```
+
+How `Split` divides an amount without losing a cent:
+
+```mermaid
+flowchart TD
+  start(["R$ 100,00 in 3 parts"]) --> enough{{"At least one cent<br/>for each part?"}}
+  enough -->|no| refused([ErrInvalidSplit])
+  enough -->|yes| down["Every part is rounded down<br/>R$ 33,33"]
+  down --> last["The last one is what is left<br/>100,00 - 2 x 33,33 = 33,34"]
+  last --> parts(["33,33 + 33,33 + 33,34"])
+```
+
 ## Rules
 
 - **Money is never a float.** `Split` gives the difference to the last part, so
