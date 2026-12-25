@@ -153,20 +153,34 @@ func FuzzRead(f *testing.F) {
 	f.Add(content)
 	f.Add([]byte("Data;Valor\n1;2"))
 	f.Add([]byte("<table><tr><td>x"))
-	f.Fuzz(func(t *testing.T, content []byte) {
-		sheets, err := table.Read(content)
-		if err != nil {
-			return
-		}
-		for index := range sheets {
-			last := 0
-			for _, row := range sheets[index].Rows {
-				require.Greater(t, row.Number, last, "lines in order")
-				require.NotEmpty(t, row.Cells)
-				last = row.Number
-			}
-		}
+	f.Add([]byte("<OFX><STMTTRN><DTPOSTED>20260410<TRNAMT>-1,5<NAME>x<MEMO>y</STMTTRN><STMTTRN><TRNAMT>1"))
+	f.Fuzz(checkSheets)
+}
+
+// The compressed file would hide the text from the search.
+func FuzzReadDocument(f *testing.F) {
+	f.Add(`<style name="h"><table-properties display="false"/></style><table style-name="h"/>` +
+		`<table name="a"><table-row number-rows-repeated="2"><table-cell value-type="float" value="1.5">` +
+		`<annotation><p>n</p></annotation><p>1<s/>5</p></table-cell><table-cell number-columns-repeated="3"/></table-row></table>`)
+	f.Fuzz(func(t *testing.T, content string) {
+		checkSheets(t, zipped(t, map[string]string{"content.xml": content}))
 	})
+}
+
+// checkSheets reads a file, whatever is in it, and checks what never changes.
+func checkSheets(t *testing.T, content []byte) {
+	sheets, err := table.Read(content)
+	if err != nil {
+		return
+	}
+	for index := range sheets {
+		last := 0
+		for _, row := range sheets[index].Rows {
+			require.Greater(t, row.Number, last, "lines in order")
+			require.NotEmpty(t, row.Cells)
+			last = row.Number
+		}
+	}
 }
 
 func BenchmarkReadText(b *testing.B) {
