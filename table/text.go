@@ -43,6 +43,9 @@ func readText(content []byte) ([]Sheet, error) {
 	if strings.ContainsRune(text, 0) {
 		return nil, fmt.Errorf("%w: binary content", ErrUnreadable)
 	}
+	if isStatement(text) {
+		return readStatement(text)
+	}
 	if strings.HasPrefix(strings.TrimSpace(text), "<") {
 		return readPage(text)
 	}

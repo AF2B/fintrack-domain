@@ -1,5 +1,6 @@
-// Package table reads the spreadsheets that people have: Excel files, new and
-// old, and texts with separators. It returns cells and what they mean as money
+// Package table reads the spreadsheets that people have: files of Excel, new and
+// old, and of LibreOffice, texts with separators and the OFX statements of banks.
+// It returns cells and what they mean as money
 // and dates; what each column is for belongs to who calls it.
 //
 // It imports money and calendar, and does no I/O: the whole file comes in memory.
@@ -78,6 +79,9 @@ func (r *Row) Cell(column int) Cell {
 func Read(content []byte) ([]Sheet, error) {
 	switch {
 	case bytes.HasPrefix(content, zipSignature):
+		if archive, isDocument := findDocument(content); isDocument {
+			return readDocument(archive)
+		}
 		return readWorkbook(content)
 	case bytes.HasPrefix(content, compoundSignature):
 		return readOldWorkbook(content)

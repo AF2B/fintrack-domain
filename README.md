@@ -9,7 +9,7 @@ package is pure: no I/O, no clock, no global state.
 | `calendar` | days and months without a time zone |
 | `category` | 22 built-in categories, and the custom ones |
 | `flow` | money that comes in or goes out |
-| `table` | reads spreadsheets: `.xlsx`, `.xlsm`, `.xls`, `.csv`, `.tsv`, `.txt` |
+| `table` | reads spreadsheets and statements: `.xlsx`, `.xlsm`, `.xls`, `.ods`, `.ofx`, `.csv`, `.tsv`, `.txt` |
 
 ## Architecture
 
@@ -30,13 +30,17 @@ the name `.xls` to a page or to a text:
 ```mermaid
 flowchart TD
   start(["Content of the file"]) --> signature{{"How does it start?"}}
-  signature -->|zip| new["Excel since 2007<br/>.xlsx, .xlsm"]
+  signature -->|zip| parts{{"Has a content.xml?"}}
+  parts -->|no| new["Excel since 2007<br/>.xlsx, .xlsm"]
+  parts -->|yes| document["LibreOffice<br/>.ods"]
   signature -->|compound file| old["Excel 97 to 2003<br/>.xls"]
   signature -->|anything else| encoding["Encoding: UTF-8, UTF-16<br/>or Windows-1252"]
-  encoding --> tag{{"Starts with a tag?"}}
+  encoding --> mark{{"Has the mark of an OFX?"}}
+  mark -->|yes| statement["Statement of a bank<br/>.ofx"]
+  mark -->|no| tag{{"Starts with a tag?"}}
   tag -->|yes| page["Table of a page"]
   tag -->|no| separated["Text: the separator is the one<br/>that divides the most lines alike"]
-  new & old & page & separated --> sheets(["Visible sheets,<br/>with the lines that have content"])
+  new & old & document & statement & page & separated --> sheets(["Visible sheets,<br/>with the lines that have content"])
 ```
 
 How `Split` divides an amount without losing a cent:
