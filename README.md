@@ -3,6 +3,14 @@
 The vocabulary shared by the services of the FinTrack platform, in Go. Every
 package is pure: no I/O, no clock, no global state.
 
+[![CI](https://github.com/AF2B/fintrack-domain/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AF2B/fintrack-domain/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/tag/AF2B/fintrack-domain?label=version)](https://github.com/AF2B/fintrack-domain/tags)
+
+- [Architecture](#architecture)
+- [Rules](#rules)
+- [Development](#development)
+- [Versions](#versions)
+
 | Package | What it holds |
 |---|---|
 | `money` | amounts in cents, exact split, proportions in basis points |
@@ -19,6 +27,7 @@ what they use.
 ```mermaid
 flowchart LR
   every["ledger, goals,<br/>reporting, gateway"] --> money & calendar & category
+  coupons --> money & calendar
   most["ledger, reporting,<br/>gateway"] --> flow
   files["ledger, goals"] --> table
   table --> money & calendar
@@ -76,7 +85,7 @@ Tags are `v1`, `v2`, `v3`... Go modules only resolve semantic versions, so a
 service requires the commit of the tag:
 
 ```bash
-go get github.com/AF2B/fintrack-domain@$(git ls-remote https://github.com/AF2B/fintrack-domain.git 'refs/tags/v4^{}' | cut -f1)
+go get github.com/AF2B/fintrack-domain@$(git ls-remote https://github.com/AF2B/fintrack-domain.git 'refs/tags/v8^{}' | cut -f1)
 ```
 
 The implementation before `v2` was written in OCaml and lives on
