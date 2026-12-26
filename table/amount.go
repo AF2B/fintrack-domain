@@ -94,10 +94,10 @@ func parseNumber(text string) (money.Cents, bool) {
 func unsigned(text string) (digits string, isNegative bool) {
 	digits = strings.ToLower(strings.TrimSpace(text))
 	digits = strings.ReplaceAll(digits, "\u2212", "-") // the sign of a printed text
+	digits = amountMarks.Replace(digits)               // before the parentheses: "R$ (1,00)"
 	if inner, found := strings.CutPrefix(digits, "("); found && strings.HasSuffix(inner, ")") {
 		digits, isNegative = strings.TrimSuffix(inner, ")"), true
 	}
-	digits = amountMarks.Replace(digits)
 	switch {
 	case strings.HasSuffix(digits, "d"), strings.HasSuffix(digits, "-"):
 		digits, isNegative = digits[:len(digits)-1], true
