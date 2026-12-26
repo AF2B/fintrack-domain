@@ -82,6 +82,9 @@ func decodeUTF16(content []byte, order binary.ByteOrder) string {
 }
 
 func readSeparated(text string) ([]Sheet, error) {
+	if !strings.Contains(text, "\n") {
+		text = strings.ReplaceAll(text, "\r", "\n") // how the old Mac ends a line
+	}
 	separator, text, skipped := findSeparator(text)
 	reader := csv.NewReader(strings.NewReader(text))
 	reader.Comma = separator
