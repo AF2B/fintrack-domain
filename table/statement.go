@@ -2,6 +2,7 @@ package table
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -36,6 +37,10 @@ var debitTypes = map[string]bool{
 	"DEBIT": true, "PAYMENT": true, "CHECK": true, "ATM": true, "POS": true, "CASH": true,
 	"FEE": true, "SRVCHG": true, "DIRECTDEBIT": true, "REPEATPMT": true,
 }
+
+// entity is a character written as "&amp;". HTML also accepts some without the
+// semicolon, but there the text is of a bank that did not escape it: "B&REG LTDA".
+var entity = regexp.MustCompile(`&#?[0-9A-Za-z]+;`)
 
 // Columns of the sheet that a statement becomes. The two last ones keep the
 // direction, which the file tells by the sign.
@@ -195,7 +200,7 @@ func tagValue(body, tag string) string {
 		if end := strings.IndexAny(value, "<\r\n"); end >= 0 {
 			value = value[:end]
 		}
-		return strings.TrimSpace(html.UnescapeString(value))
+		return strings.TrimSpace(entity.ReplaceAllStringFunc(value, html.UnescapeString))
 	}
 	return ""
 }
