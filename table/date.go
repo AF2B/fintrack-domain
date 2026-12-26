@@ -20,6 +20,8 @@ const (
 	shortYear    = 2
 	monthLetters = 3
 	lastMonth    = 12
+	// ordinal is in "1º de abril", and counts as a letter.
+	ordinal = 'º'
 	// compactLayout is a date without separators, as some banks write it.
 	compactLayout = "20060102"
 	// lastSerial is the last day that Excel knows: 31/12/9999.
@@ -133,7 +135,7 @@ func split(text string) []string {
 		text = text[:start]
 	}
 	parts := strings.FieldsFunc(text, func(letter rune) bool {
-		return !unicode.IsLetter(letter) && !unicode.IsDigit(letter)
+		return letter == ordinal || (!unicode.IsLetter(letter) && !unicode.IsDigit(letter))
 	})
 	kept := parts[:0]
 	for _, part := range parts {
