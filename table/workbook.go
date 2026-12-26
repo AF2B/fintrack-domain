@@ -9,16 +9,11 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-const (
-	maxUnzippedBytes = 64 << 20
-	// maxTypeLookups limits a search that reads the sheet from the start each time.
-	maxTypeLookups = 1_000
-)
+const maxUnzippedBytes = 64 << 20
 
 // workbookReader reads the cells of an .xlsx or .xlsm file.
 type workbookReader struct {
-	file    *excelize.File
-	lookups int
+	file *excelize.File
 }
 
 func readWorkbook(content []byte) (sheets []Sheet, err error) {
@@ -93,10 +88,9 @@ func (w *workbookReader) isNumber(
 	if _, err := strconv.ParseFloat(text, 64); err != nil {
 		return false
 	}
-	if !looksGrouped(text) || w.lookups == maxTypeLookups {
+	if !looksGrouped(text) {
 		return true
 	}
-	w.lookups++
 	name, err := excelize.CoordinatesToCellName(column+1, line)
 	if err != nil {
 		return true
