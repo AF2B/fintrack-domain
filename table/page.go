@@ -2,6 +2,7 @@ package table
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -37,12 +38,22 @@ type pageReader struct {
 	cells    []Cell
 	text     strings.Builder
 	isInCell bool
+	merged   size // of the cell that is open
+	// taken tells, for each column, in how many lines a merged cell still is. It
+	// includes the line where the cell starts.
+	taken [maxColumns]int
+}
+
+// size is how many columns and lines a cell takes.
+type size struct {
+	columns, lines int
 }
 
 func (p *pageReader) take(kind html.TokenType) error {
 	switch kind {
 	case html.StartTagToken, html.SelfClosingTagToken:
-		return p.start(p.tokens.Token().DataAtom)
+		token := p.tokens.Token()
+		return p.start(&token)
 	case html.EndTagToken:
 		if tag := p.tokens.Token().DataAtom; tag == atom.Td || tag == atom.Th {
 			p.endCell()
@@ -56,17 +67,23 @@ func (p *pageReader) take(kind html.TokenType) error {
 	return nil
 }
 
-func (p *pageReader) start(tag atom.Atom) error {
-	switch tag { //nolint:exhaustive // only the parts of a table matter
+func (p *pageReader) start(token *html.Token) error {
+	switch token.DataAtom { //nolint:exhaustive // only the parts of a table matter
+	case atom.Table:
+		p.taken = [maxColumns]int{}
 	case atom.Tr:
 		if err := p.endRow(); err != nil {
 			return err
+		}
+		for column := range p.taken {
+			p.taken[column] = max(p.taken[column]-1, 0)
 		}
 		p.line++
 		p.cells = make([]Cell, 0, defaultCellCapacity)
 	case atom.Td, atom.Th:
 		p.endCell()
 		p.isInCell = true
+		p.merged = size{columns: span(token, "colspan"), lines: span(token, "rowspan")}
 		p.line = max(p.line, 1) // some pages forget to open the first line
 	case atom.Br:
 		p.text.WriteByte(' ')
@@ -86,9 +103,35 @@ func (p *pageReader) endRow() error {
 }
 
 func (p *pageReader) endCell() {
-	if p.isInCell && len(p.cells) < maxColumns {
-		p.cells = append(p.cells, textCell(strings.Join(strings.Fields(p.text.String()), " ")))
+	if p.isInCell {
+		p.put(textCell(strings.Join(strings.Fields(p.text.String()), " ")))
 	}
 	p.text.Reset()
 	p.isInCell = false
+}
+
+// put places a cell after the ones that come from the lines above, and leaves blank
+// the others that it takes.
+func (p *pageReader) put(cell Cell) {
+	for len(p.cells) < maxColumns && p.taken[len(p.cells)] > 0 {
+		p.cells = append(p.cells, Cell{})
+	}
+	for range min(p.merged.columns, maxColumns-len(p.cells)) {
+		p.taken[len(p.cells)] = p.merged.lines
+		p.cells = append(p.cells, cell)
+		cell = Cell{}
+	}
+}
+
+// span reads how many columns or lines a cell takes: one, unless it is merged.
+func span(token *html.Token, name string) int {
+	for _, attribute := range token.Attr {
+		if attribute.Key != name {
+			continue
+		}
+		if count, err := strconv.Atoi(strings.TrimSpace(attribute.Val)); err == nil {
+			return max(count, 1)
+		}
+	}
+	return 1
 }
