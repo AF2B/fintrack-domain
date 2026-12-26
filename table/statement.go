@@ -165,7 +165,7 @@ func transactionCells(body string, hasSigns bool) ([]Cell, error) {
 // format has no thousands, but some banks write them: with both separators, the
 // last one is of the cents.
 func statementAmount(text string) (string, error) {
-	amount := strings.TrimSpace(text)
+	amount := strings.Join(strings.Fields(text), "") // "- 10.00"
 	switch dot, comma := strings.LastIndexByte(amount, '.'), strings.LastIndexByte(amount, ','); {
 	case dot >= 0 && comma > dot:
 		amount = strings.ReplaceAll(amount, ".", "")

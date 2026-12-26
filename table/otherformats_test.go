@@ -106,6 +106,11 @@ func TestStatement(t *testing.T) {
 			"<?xml version=\"1.0\"?>\n<OFX xmlns=\"http://ofx.net/types/2003/04\">\n<STMTTRN><DTPOSTED>20260410</DTPOSTED><TRNAMT>-1</TRNAMT><MEMO>a</MEMO></STMTTRN></OFX>",
 			[][]string{{"20260410", "a", "", "1"}},
 		},
+		{
+			"a space after the sign",
+			open + "<STMTTRN><DTPOSTED>20260410<TRNAMT>- 1.050,10<MEMO>a</STMTTRN><STMTTRN><DTPOSTED>20260411<TRNAMT>+ 2<MEMO>b</STMTTRN>",
+			[][]string{{"20260410", "a", "", "1050.10"}, {"20260411", "b", "2"}},
+		},
 		{"no transaction", open, [][]string{}},
 	}
 	for _, test := range tests {
