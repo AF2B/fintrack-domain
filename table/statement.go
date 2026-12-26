@@ -16,6 +16,8 @@ const (
 	transactionEnd   = "</stmttrn>"
 	listEnd          = "</banktranlist>"
 	amountStart      = "<trnamt>"
+	literalStart     = "<![CDATA["
+	literalEnd       = "]]>"
 
 	minus = "-"
 
@@ -185,6 +187,10 @@ func tagValue(body, tag string) string {
 			continue
 		}
 		value := body[start+len(mark):]
+		if literal, isLiteral := strings.CutPrefix(strings.TrimSpace(value), literalStart); isLiteral {
+			literal, _, _ = strings.Cut(literal, literalEnd)
+			return strings.TrimSpace(literal)
+		}
 		if end := strings.IndexAny(value, "<\r\n"); end >= 0 {
 			value = value[:end]
 		}
