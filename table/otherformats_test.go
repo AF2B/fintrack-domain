@@ -96,6 +96,11 @@ func TestStatement(t *testing.T) {
 			[][]string{{"", "a", "", "1"}, {"", "b", "", "2"}, {"", "c", "3"}, {"", "d", "", "4"}},
 		},
 		{"no name at all", open + "<STMTTRN><DTPOSTED>20260410<TRNAMT>-1</STMTTRN>", [][]string{{"20260410", "Sem descrição", "", "1"}}},
+		{
+			"text that is not markup",
+			open + "<STMTTRN><DTPOSTED><![CDATA[20260410]]></DTPOSTED><TRNAMT>-1</TRNAMT><MEMO> <![CDATA[A & <B> &amp; C]]></MEMO></STMTTRN>",
+			[][]string{{"20260410", "A & <B> &amp; C", "", "1"}},
+		},
 		{"no transaction", open, [][]string{}},
 	}
 	for _, test := range tests {
