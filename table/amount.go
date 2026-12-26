@@ -23,6 +23,10 @@ const (
 // amountMarks are written around an amount and do not change it.
 var amountMarks = strings.NewReplacer("r$", "", "brl", "", "+", "", " ", "", "\u00a0", "", "\u202f", "")
 
+// printedMinus changes what a text editor writes for the minus: its own sign, an en
+// dash or an em dash.
+var printedMinus = strings.NewReplacer("\u2212", "-", "\u2013", "-", "\u2014", "-")
+
 // directionMarks are written after an amount to tell a debit from a credit. The
 // longest ones come first.
 var directionMarks = [...]struct {
@@ -100,8 +104,8 @@ func parseNumber(text string) (money.Cents, bool) {
 // whether the amount is negative.
 func unsigned(text string) (digits string, isNegative bool) {
 	digits = strings.ToLower(strings.TrimSpace(text))
-	digits = strings.ReplaceAll(digits, "\u2212", "-") // the sign of a printed text
-	digits = amountMarks.Replace(digits)               // before the parentheses: "R$ (1,00)"
+	digits = printedMinus.Replace(digits)
+	digits = amountMarks.Replace(digits) // before the parentheses: "R$ (1,00)"
 	if inner, found := strings.CutPrefix(digits, "("); found && strings.HasSuffix(inner, ")") {
 		digits, isNegative = strings.TrimSuffix(inner, ")"), true
 	}
