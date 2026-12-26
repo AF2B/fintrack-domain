@@ -77,6 +77,28 @@ func TestWorkbook(t *testing.T) {
 	}}}, sheets[0].Rows)
 }
 
+// Only the type of the cell tells a thousand from a little more than one, on the
+// first line and on the last.
+func TestLongWorkbookKeepsTheTypeOfEveryCell(t *testing.T) {
+	const lines = 1_500
+	workbook := excelize.NewFile()
+	for line := 1; line <= lines; line++ {
+		require.NoError(t, workbook.SetCellStr("Sheet1", fmt.Sprintf("A%d", line), "1.500"))
+	}
+	content, err := workbook.WriteToBuffer()
+	require.NoError(t, err)
+
+	sheet := read(t, content.Bytes())[0]
+
+	require.Len(t, sheet.Rows, lines)
+	amounts := sheet.AmountsOf(0)
+	for _, row := range sheet.Rows {
+		amount, valid := amounts.Parse(row.Cell(0))
+		require.True(t, valid)
+		require.Equal(t, money.Cents(150_000), amount, "line %d", row.Number)
+	}
+}
+
 func TestSeparatedTexts(t *testing.T) {
 	want := [][]string{{"Data", "Descrição", "Valor"}, {"15/04/2026", "Pão, café", "10,50"}}
 	windows := strings.NewReplacer("ç", "\xe7", "ã", "\xe3", "é", "\xe9")
