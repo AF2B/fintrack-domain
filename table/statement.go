@@ -17,15 +17,20 @@ const (
 	listEnd          = "</banktranlist>"
 	amountStart      = "<trnamt>"
 
-	// debitType is the type of a transaction that takes money out.
-	debitType = "DEBIT"
-	minus     = "-"
+	minus = "-"
 
 	// postedDigits is the day of "20260410120000[-3:BRT]".
 	postedDigits = 8
 	// statementHeaderBytes is far above what comes before the mark.
 	statementHeaderBytes = 4096
 )
+
+// debitTypes are the types of a transaction that take money out, by the
+// specification of the format.
+var debitTypes = map[string]bool{
+	"DEBIT": true, "PAYMENT": true, "CHECK": true, "ATM": true, "POS": true, "CASH": true,
+	"FEE": true, "SRVCHG": true, "DIRECTDEBIT": true, "REPEATPMT": true,
+}
 
 // Columns of the sheet that a statement becomes. The two last ones keep the
 // direction, which the file tells by the sign.
@@ -136,7 +141,7 @@ func transactionCells(body string, hasSigns bool) ([]Cell, error) {
 		name += " " + memo
 	}
 	column := incomeColumn
-	isDebit := !hasSigns && strings.EqualFold(tagValue(body, "TRNTYPE"), debitType)
+	isDebit := !hasSigns && debitTypes[strings.ToUpper(tagValue(body, "TRNTYPE"))]
 	if isDebit || strings.HasPrefix(amount, minus) {
 		column = expenseColumn
 	}

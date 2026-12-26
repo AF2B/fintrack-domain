@@ -89,6 +89,12 @@ func TestStatement(t *testing.T) {
 			open + "<STMTTRN><TRNTYPE>DEBIT<TRNAMT>5<MEMO>a</STMTTRN><STMTTRN><TRNTYPE>DEBIT<TRNAMT>-6<MEMO>b</STMTTRN>",
 			[][]string{{"", "a", "5"}, {"", "b", "", "6"}},
 		},
+		{
+			"no sign at all: every type that takes money out",
+			open + "<STMTTRN><TRNTYPE>PAYMENT<TRNAMT>1<MEMO>a</STMTTRN><STMTTRN><TRNTYPE>fee<TRNAMT>2<MEMO>b</STMTTRN>" +
+				"<STMTTRN><TRNTYPE>DEP<TRNAMT>3<MEMO>c</STMTTRN><STMTTRN><TRNTYPE>DIRECTDEBIT<TRNAMT>4<MEMO>d</STMTTRN>",
+			[][]string{{"", "a", "", "1"}, {"", "b", "", "2"}, {"", "c", "3"}, {"", "d", "", "4"}},
+		},
 		{"no transaction", open, [][]string{}},
 	}
 	for _, test := range tests {
