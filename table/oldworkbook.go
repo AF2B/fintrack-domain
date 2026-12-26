@@ -35,7 +35,10 @@ const (
 	recordNumber     = 0x0203
 	recordLabel      = 0x0204
 	recordString     = 0x0207
+	recordArray      = 0x0221
+	recordTable      = 0x0236
 	recordRk         = 0x027E
+	recordShared     = 0x04BC
 	recordBOF        = 0x0809
 )
 
@@ -246,8 +249,9 @@ func (w *oldWorkbook) readCells(
 			put(line, column, numberCell(current.double(cellHeaderSize)))
 			return
 		}
-		// The text of a result comes in the next record.
+		// The text of a result comes in the next record that is not of a formula.
 		if len(current.body) > cellHeaderSize && current.body[cellHeaderSize] == formulaIsString {
+			records.skipFormulas()
 			if text, exists := records.nextOf(recordString); exists {
 				put(line, column, textCell(readString(text.body)))
 			}
@@ -321,6 +325,16 @@ func (r *recordReader) next() (record, bool) {
 	}
 	r.position = end
 	return record{kind: binary.LittleEndian.Uint16(header), body: r.stream[start:end]}, true
+}
+
+// skipFormulas passes the text that alike formulas share, which comes after the first
+// cell that uses it.
+func (r *recordReader) skipFormulas() {
+	for _, kind := range [...]uint16{recordShared, recordArray, recordTable} {
+		if _, exists := r.nextOf(kind); exists {
+			return // a cell has at most one
+		}
+	}
 }
 
 // nextOf returns the next record only if it is of a kind, and else stays before

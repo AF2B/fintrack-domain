@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -58,6 +59,40 @@ func TestOldWorkbookCountsFrom1904(t *testing.T) {
 
 	require.True(t, valid)
 	require.Equal(t, "2026-04-01", date.String())
+}
+
+// Formulas that are alike keep one text: it comes between a cell and its result.
+func TestOldWorkbookSharedFormulas(t *testing.T) {
+	const (
+		start, end, sheet, formula, result   = 0x0809, 0x000A, 0x0085, 0x0006, 0x0207
+		sharedFormula, arrayFormula, dataOps = 0x04BC, 0x0221, 0x0236
+	)
+	record := func(kind uint16, body ...byte) []byte {
+		header := binary.LittleEndian.AppendUint16(nil, kind)
+		return append(binary.LittleEndian.AppendUint16(header, uint16(len(body))), body...)
+	}
+	text := func(line byte, value string, between uint16) []byte {
+		cell := record(formula, line, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0, 0, 0, 0, 0, 0)
+		cell = append(cell, record(between, make([]byte, 10)...)...)
+		return append(cell, record(result, append([]byte{byte(len(value)), 0, 0}, value...)...)...)
+	}
+	stream := make([]byte, 0, 256)
+	stream = append(stream, record(start, 0, 6, 5, 0)...)
+	sheetStart := byte(len(stream) + 4 + 9 + 4)
+	stream = append(stream, record(sheet, sheetStart, 0, 0, 0, 0, 0, 1, 0, 'a')...)
+	stream = append(stream, record(end)...)
+	stream = append(stream, record(start, 0, 6, 0x10, 0)...)
+	stream = append(stream, text(0, "Mercado", sharedFormula)...)
+	stream = append(stream, text(1, "Feira", arrayFormula)...)
+	stream = append(stream, text(2, "Loja", dataOps)...)
+	stream = append(stream, record(end)...)
+
+	rows := read(t, compound(stream))[0].Rows
+
+	require.Len(t, rows, 3)
+	for index, want := range []string{"Mercado", "Feira", "Loja"} {
+		require.Equal(t, []string{want}, texts(rows[index]))
+	}
 }
 
 func TestWorkbook(t *testing.T) {
@@ -340,4 +375,60 @@ func utf16Text(text string) string {
 		content = binary.LittleEndian.AppendUint16(content, unit)
 	}
 	return string(content)
+}
+
+// compound puts a stream in the container of an old Excel file, with one sector for
+// the table of sectors and another for the directory.
+func compound(stream []byte) []byte {
+	const (
+		sector, shortest       = 512, 4096
+		free, last, tableMark  = 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFFFFFD
+		entrySize, firstSector = 128, 2
+	)
+	stream = append(stream, make([]byte, shortest)...)
+	stream = stream[:len(stream)/sector*sector]
+	order := binary.LittleEndian
+
+	header := make([]byte, sector)
+	copy(header, "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1")
+	for offset, value := range map[int]uint16{24: 0x3E, 26: 3, 28: 0xFFFE, 30: 9, 32: 6} {
+		order.PutUint16(header[offset:], value)
+	}
+	for offset, value := range map[int]uint32{44: 1, 48: 1, 56: shortest, 60: last, 68: last} {
+		order.PutUint32(header[offset:], value)
+	}
+	for offset := 80; offset < sector; offset += 4 {
+		order.PutUint32(header[offset:], free)
+	}
+
+	sectors := make([]byte, sector)
+	count := len(stream) / sector
+	for index := range sector / 4 {
+		next := uint32(free)
+		switch {
+		case index == 0:
+			next = tableMark
+		case index == 1 || index == count+firstSector-1:
+			next = last
+		case index < count+firstSector:
+			next = uint32(index + 1)
+		}
+		order.PutUint32(sectors[index*4:], next)
+	}
+
+	directory := make([]byte, sector)
+	for index, name := range []string{"Root Entry", "Workbook"} {
+		entry := directory[index*entrySize:]
+		copy(entry, utf16Text(name))
+		order.PutUint16(entry[64:], uint16(2*len(name)+2))
+		entry[66] = byte(5 - 3*index) // the root is of kind 5, and a stream of kind 2
+		for _, offset := range []int{68, 72, 76} {
+			order.PutUint32(entry[offset:], free)
+		}
+	}
+	order.PutUint32(directory[76:], 1)
+	order.PutUint32(directory[116:], last)
+	order.PutUint32(directory[entrySize+116:], firstSector)
+	order.PutUint32(directory[entrySize+120:], uint32(len(stream)))
+	return slices.Concat(header, sectors, directory, stream)
 }
