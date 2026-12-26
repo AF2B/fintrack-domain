@@ -101,6 +101,11 @@ func TestStatement(t *testing.T) {
 			open + "<STMTTRN><DTPOSTED><![CDATA[20260410]]></DTPOSTED><TRNAMT>-1</TRNAMT><MEMO> <![CDATA[A & <B> &amp; C]]></MEMO></STMTTRN>",
 			[][]string{{"20260410", "A & <B> &amp; C", "", "1"}},
 		},
+		{
+			"attributes in the root",
+			"<?xml version=\"1.0\"?>\n<OFX xmlns=\"http://ofx.net/types/2003/04\">\n<STMTTRN><DTPOSTED>20260410</DTPOSTED><TRNAMT>-1</TRNAMT><MEMO>a</MEMO></STMTTRN></OFX>",
+			[][]string{{"20260410", "a", "", "1"}},
+		},
 		{"no transaction", open, [][]string{}},
 	}
 	for _, test := range tests {

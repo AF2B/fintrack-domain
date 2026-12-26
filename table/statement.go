@@ -11,7 +11,7 @@ import (
 // An OFX file is what a bank exports for a financial program: a list of
 // transactions between tags, which the first version of the format never closes.
 const (
-	statementMark    = "<ofx>"
+	statementMark    = "<ofx"
 	transactionStart = "<stmttrn>"
 	transactionEnd   = "</stmttrn>"
 	listEnd          = "</banktranlist>"
@@ -57,7 +57,8 @@ var statementHeader = []Cell{
 
 // isStatement tells whether a text is an OFX file.
 func isStatement(text string) bool {
-	return strings.Contains(lowerTags(text[:min(len(text), statementHeaderBytes)]), statementMark)
+	_, rest, found := strings.Cut(lowerTags(text[:min(len(text), statementHeaderBytes)]), statementMark)
+	return found && rest != "" && strings.ContainsRune("> \t\r\n", rune(rest[0])) // the root may have attributes
 }
 
 func readStatement(text string) ([]Sheet, error) {
