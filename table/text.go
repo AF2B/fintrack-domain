@@ -86,7 +86,7 @@ func readSeparated(text string) ([]Sheet, error) {
 		text = strings.ReplaceAll(text, "\r", "\n") // how the old Mac ends a line
 	}
 	separator, text, skipped := findSeparator(text)
-	reader := csv.NewReader(strings.NewReader(text))
+	reader := csv.NewReader(strings.NewReader(closeQuotes(text, separator)))
 	reader.Comma = separator
 	reader.LazyQuotes = true
 	reader.TrimLeadingSpace = separator != '\t' // it would take a blank cell for a space

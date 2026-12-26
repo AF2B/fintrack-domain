@@ -160,6 +160,36 @@ func TestTextKeepsTheNumberOfTheLine(t *testing.T) {
 	require.Equal(t, []int{2, 4, 6}, numbers)
 }
 
+// A quote that never closes is a letter: it must not take the next lines with it.
+func TestUnclosedQuotes(t *testing.T) {
+	tests := map[string]struct {
+		content string
+		want    [][]string
+	}{
+		"until the end": {
+			"a;\"Loja;1\nb;Bar;2\nc;Feira;3\n",
+			[][]string{{"a", "\"Loja", "1"}, {"b", "Bar", "2"}, {"c", "Feira", "3"}},
+		},
+		"until another quote": {
+			"a;\"Loja\r\nb;\"Bar; x\";2\r\n",
+			[][]string{{"a", "\"Loja"}, {"b", "Bar; x", "2"}},
+		},
+		"in the last line":         {"a;1\nb;\"Loja;2", [][]string{{"a", "1"}, {"b", "\"Loja", "2"}}},
+		"a line break that closes": {"a;\"x\ny\";1\nb;\"\"\"z\"\"\";2\n", [][]string{{"a", "x\ny", "1"}, {"b", "\"z\"", "2"}}},
+		"quotes inside a cell":     {"a;\"x \"y\" z\";1\nb;x\"y;2\n", [][]string{{"a", "x \"y\" z", "1"}, {"b", "x\"y", "2"}}},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			rows := read(t, []byte(test.content))[0].Rows
+			found := make([][]string, 0, len(rows))
+			for _, row := range rows {
+				found = append(found, texts(row))
+			}
+			require.Equal(t, test.want, found)
+		})
+	}
+}
+
 func TestPage(t *testing.T) {
 	const page = `<html><head><style>td{color:red}</style></head><body><table>
 <tr><th>Data<th>Descri&ccedil;&atilde;o<th>Valor</tr>
