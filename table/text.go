@@ -89,6 +89,7 @@ func readSeparated(text string) ([]Sheet, error) {
 	reader := csv.NewReader(strings.NewReader(text))
 	reader.Comma = separator
 	reader.LazyQuotes = true
+	reader.TrimLeadingSpace = separator != '\t' // it would take a blank cell for a space
 	reader.FieldsPerRecord = -1
 	reader.ReuseRecord = true
 
