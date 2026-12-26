@@ -202,6 +202,33 @@ func TestPage(t *testing.T) {
 	require.Equal(t, []string{"15/04/2026", "Pão café", "10,50"}, texts(rows[1]))
 }
 
+// A merged cell takes the place of others, which come blank, as in Excel.
+func TestPageWithMergedCells(t *testing.T) {
+	const page = `<table>
+<tr><td colspan="2">Extrato</td><td>x</td></tr>
+<tr><td rowspan="3">10/04/2026</td><td>Bar</td><td>1</td></tr>
+<tr><td>Feira</td><td rowspan=2 colspan=2>2</td><td>a</td></tr>
+<tr><td>Loja</td><td>b</td></tr>
+<tr><td>11/04/2026</td><td>Café</td><td>3</td></tr></table>
+<table><tr><td rowspan="9">c</td></tr></table><table><tr><td colspan="0" rowspan="x">d</td><td>e</td></tr></table>`
+
+	rows := read(t, []byte(page))[0].Rows
+
+	found := make([][]string, 0, len(rows))
+	for _, row := range rows {
+		found = append(found, texts(row))
+	}
+	require.Equal(t, [][]string{
+		{"Extrato", "", "x"},
+		{"10/04/2026", "Bar", "1"},
+		{"", "Feira", "2", "", "a"},
+		{"", "Loja", "", "", "b"},
+		{"11/04/2026", "Café", "3"},
+		{"c"},
+		{"d", "e"},
+	}, found)
+}
+
 // The text of an entity is not an entity of its own.
 func TestPageDecodesTheTextOnce(t *testing.T) {
 	rows := read(t, []byte("<table><tr><td>B&amp;REG LTDA<td>A&amp;amp;B<td>A &amp; B</table>"))[0].Rows
