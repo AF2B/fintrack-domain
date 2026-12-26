@@ -96,5 +96,12 @@ func (w *workbookReader) isNumber(
 		return true
 	}
 	kind, err := w.file.GetCellType(sheet, name)
-	return err != nil || (kind != excelize.CellTypeSharedString && kind != excelize.CellTypeInlineString)
+	return err != nil || !isTextType(kind)
+}
+
+// isTextType tells the types that hold a text. The library calls formula what is
+// the text that a formula returned: one that returned a number has no type.
+func isTextType(kind excelize.CellType) bool {
+	return kind == excelize.CellTypeSharedString || kind == excelize.CellTypeInlineString ||
+		kind == excelize.CellTypeFormula
 }
