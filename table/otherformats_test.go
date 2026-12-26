@@ -95,6 +95,7 @@ func TestStatement(t *testing.T) {
 				"<STMTTRN><TRNTYPE>DEP<TRNAMT>3<MEMO>c</STMTTRN><STMTTRN><TRNTYPE>DIRECTDEBIT<TRNAMT>4<MEMO>d</STMTTRN>",
 			[][]string{{"", "a", "", "1"}, {"", "b", "", "2"}, {"", "c", "3"}, {"", "d", "", "4"}},
 		},
+		{"no name at all", open + "<STMTTRN><DTPOSTED>20260410<TRNAMT>-1</STMTTRN>", [][]string{{"20260410", "Sem descrição", "", "1"}}},
 		{"no transaction", open, [][]string{}},
 	}
 	for _, test := range tests {
