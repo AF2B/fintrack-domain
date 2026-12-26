@@ -20,8 +20,9 @@ const (
 	maxAmountDigits = 16
 )
 
-// amountMarks are written around an amount and do not change it.
-var amountMarks = strings.NewReplacer("r$", "", "brl", "", "+", "", " ", "", "\u00a0", "", "\u202f", "")
+// amountMarks are written around an amount and do not change it, except for the
+// sign that some banks put in parentheses.
+var amountMarks = strings.NewReplacer("(-)", "-", "(+)", "", "r$", "", "brl", "", "+", "", " ", "", "\u00a0", "", "\u202f", "")
 
 // printedMinus changes what a text editor writes for the minus: its own sign, an en
 // dash or an em dash.
