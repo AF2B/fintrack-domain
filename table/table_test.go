@@ -132,6 +132,7 @@ func TestSeparatedTexts(t *testing.T) {
 		"tab":           "Data\tDescrição\tValor\n15/04/2026\tPão, café\t10,50",
 		"bar":           "Data|Descrição|Valor\n15/04/2026|Pão, café|10,50",
 		"named by hint": "sep=;\r\n" + semicolons,
+		"old Mac":       strings.ReplaceAll(semicolons, "\n", "\r"),
 		"mark of UTF-8": "\xef\xbb\xbf" + semicolons,
 		"Windows":       windows.Replace(semicolons),
 		"UTF-16":        "\xff\xfe" + utf16Text(semicolons),
