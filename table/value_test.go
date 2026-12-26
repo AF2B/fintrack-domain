@@ -77,6 +77,11 @@ func TestDates(t *testing.T) {
 		require.True(t, valid, text)
 		require.Equal(t, want, got.String(), text)
 	}
+	for _, text := range []string{"1º/04/2026", "1º de abril de 2026", "1° de abril de 2026"} {
+		got, valid := table.Dates{}.Parse(table.Cell{Text: text})
+		require.True(t, valid, text)
+		require.Equal(t, "2026-04-01", got.String(), text)
+	}
 	serial, valid := table.Dates{}.Parse(table.Cell{Text: "46117", IsNumber: true})
 	require.True(t, valid)
 	require.Equal(t, want, serial.String())
