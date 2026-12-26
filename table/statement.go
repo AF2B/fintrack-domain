@@ -19,6 +19,9 @@ const (
 
 	minus = "-"
 
+	// unnamed describes a transaction whose name the bank left out.
+	unnamed = "Sem descrição"
+
 	// postedDigits is the day of "20260410120000[-3:BRT]".
 	postedDigits = 8
 	// statementHeaderBytes is far above what comes before the mark.
@@ -139,6 +142,9 @@ func transactionCells(body string, hasSigns bool) ([]Cell, error) {
 		name = memo
 	case memo != "" && !strings.Contains(name, memo):
 		name += " " + memo
+	}
+	if name == "" {
+		name = unnamed
 	}
 	column := incomeColumn
 	isDebit := !hasSigns && debitTypes[strings.ToUpper(tagValue(body, "TRNTYPE"))]
