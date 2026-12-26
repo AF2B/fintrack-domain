@@ -202,6 +202,13 @@ func TestPage(t *testing.T) {
 	require.Equal(t, []string{"15/04/2026", "Pão café", "10,50"}, texts(rows[1]))
 }
 
+// The text of an entity is not an entity of its own.
+func TestPageDecodesTheTextOnce(t *testing.T) {
+	rows := read(t, []byte("<table><tr><td>B&amp;REG LTDA<td>A&amp;amp;B<td>A &amp; B</table>"))[0].Rows
+
+	require.Equal(t, []string{"B&REG LTDA", "A&amp;B", "A & B"}, texts(rows[0]))
+}
+
 func TestReadRefuses(t *testing.T) {
 	long := strings.Repeat("a;b\n", table.MaxRows+1)
 	tests := map[string]struct {

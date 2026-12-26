@@ -87,8 +87,7 @@ func (p *pageReader) endRow() error {
 
 func (p *pageReader) endCell() {
 	if p.isInCell && len(p.cells) < maxColumns {
-		text := html.UnescapeString(p.text.String())
-		p.cells = append(p.cells, textCell(strings.Join(strings.Fields(text), " ")))
+		p.cells = append(p.cells, textCell(strings.Join(strings.Fields(p.text.String()), " ")))
 	}
 	p.text.Reset()
 	p.isInCell = false
