@@ -99,6 +99,29 @@ func TestLongWorkbookKeepsTheTypeOfEveryCell(t *testing.T) {
 	}
 }
 
+// The library writes no result of a formula, so the file is made by hand.
+func TestWorkbookFormulas(t *testing.T) {
+	const relations = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+	const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+	content := zipped(t, map[string]string{
+		"[Content_Types].xml": `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+			`<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+			`<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
+			`<Override PartName="/xl/sheet.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
+		"_rels/.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+			`<Relationship Id="r1" Type="` + relations + `/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+		"xl/_rels/workbook.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+			`<Relationship Id="r1" Type="` + relations + `/worksheet" Target="sheet.xml"/></Relationships>`,
+		"xl/workbook.xml": `<workbook xmlns="` + main + `" xmlns:r="` + relations + `"><sheets><sheet name="a" sheetId="1" r:id="r1"/></sheets></workbook>`,
+		"xl/sheet.xml": `<worksheet xmlns="` + main + `"><sheetData><row r="1">` +
+			`<c r="A1" t="str"><f>TEXT(1500,"#.##0")</f><v>1.500</v></c><c r="B1"><f>3/2</f><v>1.500</v></c></row></sheetData></worksheet>`,
+	})
+
+	rows := read(t, content)[0].Rows
+
+	require.Equal(t, []table.Cell{{Text: "1.500"}, {Text: "1.500", IsNumber: true}}, rows[0].Cells)
+}
+
 func TestSeparatedTexts(t *testing.T) {
 	want := [][]string{{"Data", "Descrição", "Valor"}, {"15/04/2026", "Pão, café", "10,50"}}
 	windows := strings.NewReplacer("ç", "\xe7", "ã", "\xe3", "é", "\xe9")
