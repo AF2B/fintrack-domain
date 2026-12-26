@@ -123,7 +123,7 @@ func (d Dates) parseSerial(text string) (calendar.Date, bool) {
 	return checked(instant.Year(), int(instant.Month()), instant.Day())
 }
 
-// split returns the parts of a date, without the time and the word "de".
+// split returns the parts of a date, without the time and the words that join them.
 func split(text string) []string {
 	if clock := strings.IndexByte(text, ':'); clock >= 0 {
 		start := strings.LastIndexAny(text[:clock], " T,")
@@ -137,11 +137,22 @@ func split(text string) []string {
 	})
 	kept := parts[:0]
 	for _, part := range parts {
-		if !strings.EqualFold(part, "de") {
+		if !isJoining(part) && !isHour(part) {
 			kept = append(kept, part)
 		}
 	}
 	return kept
+}
+
+// isJoining tells the words of "15 de abril de 2026 às 10:30" that say nothing.
+func isJoining(part string) bool {
+	return strings.EqualFold(part, "de") || strings.EqualFold(part, "às") || strings.EqualFold(part, "as")
+}
+
+// isHour tells a time such as "10h30" or "10h", which has no colon.
+func isHour(part string) bool {
+	hours, minutes, found := strings.Cut(strings.ToLower(part), "h")
+	return found && hours != "" && areDigits(hours) && areDigits(minutes)
 }
 
 func assemble(yearText, monthText, dayText string) (calendar.Date, bool) {
