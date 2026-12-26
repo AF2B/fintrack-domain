@@ -134,6 +134,9 @@ func (a Amounts) split(digits string) (whole, fraction string, valid bool) {
 	if separator != 0 {
 		position := strings.LastIndexByte(digits, separator)
 		whole, fraction = digits[:position], digits[position+1:]
+		if whole == "" && fraction != "" {
+			whole = "0" // ",50"
+		}
 	}
 	whole, valid = joinGroups(whole)
 	if !valid || !areDigits(fraction) {
