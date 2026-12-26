@@ -74,6 +74,21 @@ func TestStatement(t *testing.T) {
 			[][]string{{"20260410", "a", "1"}, {"20260411", "b", "", "2"}},
 		},
 		{"letters that change size in lower case", open + "ȺȺȺİİ<stmttrn><trnamt>1<memo>é", [][]string{{"", "é", "1"}}},
+		{
+			"thousands, as a person writes them",
+			open + "<STMTTRN><DTPOSTED>20260410<TRNAMT>-1.050,10<MEMO>a</STMTTRN><STMTTRN><DTPOSTED>20260411<TRNAMT>2,001,050.10<MEMO>b</STMTTRN>",
+			[][]string{{"20260410", "a", "", "1050.10"}, {"20260411", "b", "2001050.10"}},
+		},
+		{
+			"no sign at all: the type tells the direction",
+			open + "<STMTTRN><TRNTYPE>DEBIT<TRNAMT>5<MEMO>a</STMTTRN><STMTTRN><TRNTYPE>CREDIT<TRNAMT>6<MEMO>b</STMTTRN>",
+			[][]string{{"", "a", "", "5"}, {"", "b", "6"}},
+		},
+		{
+			"with signs, the type does not matter",
+			open + "<STMTTRN><TRNTYPE>DEBIT<TRNAMT>5<MEMO>a</STMTTRN><STMTTRN><TRNTYPE>DEBIT<TRNAMT>-6<MEMO>b</STMTTRN>",
+			[][]string{{"", "a", "5"}, {"", "b", "", "6"}},
+		},
 		{"no transaction", open, [][]string{}},
 	}
 	for _, test := range tests {

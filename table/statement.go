@@ -15,6 +15,11 @@ const (
 	transactionStart = "<stmttrn>"
 	transactionEnd   = "</stmttrn>"
 	listEnd          = "</banktranlist>"
+	amountStart      = "<trnamt>"
+
+	// debitType is the type of a transaction that takes money out.
+	debitType = "DEBIT"
+	minus     = "-"
 
 	// postedDigits is the day of "20260410120000[-3:BRT]".
 	postedDigits = 8
@@ -52,6 +57,7 @@ func readStatement(text string) ([]Sheet, error) {
 	if err := built.add(1, statementHeader); err != nil {
 		return nil, err
 	}
+	hasSigns := hasNegativeAmount(lower)
 	line, position, last := 1, 0, 1
 	for {
 		start := strings.Index(lower[position:], transactionStart)
@@ -62,7 +68,7 @@ func readStatement(text string) ([]Sheet, error) {
 		line += strings.Count(lower[position:start], "\n")
 		body := start + len(transactionStart)
 		end := body + transactionLength(lower[body:])
-		cells, err := transactionCells(text[body:end])
+		cells, err := transactionCells(text[body:end], hasSigns)
 		if err != nil {
 			return nil, fmt.Errorf("line %d: %w", line, err)
 		}
@@ -99,7 +105,24 @@ func transactionLength(lower string) int {
 	return length
 }
 
-func transactionCells(body string) ([]Cell, error) {
+// hasNegativeAmount tells whether the file follows the format, where what goes out
+// is negative.
+func hasNegativeAmount(lower string) bool {
+	for part := range strings.SplitSeq(lower, amountStart) {
+		if strings.HasPrefix(strings.TrimSpace(part), minus) {
+			return true
+		}
+	}
+	return false
+}
+
+// transactionCells reads one transaction.
+//
+// Parameters:
+//   - body: what is between the tags of the transaction
+//   - hasSigns: whether the file tells the direction by the sign; without any, the
+//     type of the transaction tells it
+func transactionCells(body string, hasSigns bool) ([]Cell, error) {
 	posted := tagValue(body, "DTPOSTED")
 	amount, err := statementAmount(tagValue(body, "TRNAMT"))
 	if err != nil {
@@ -113,7 +136,8 @@ func transactionCells(body string) ([]Cell, error) {
 		name += " " + memo
 	}
 	column := incomeColumn
-	if strings.HasPrefix(amount, "-") {
+	isDebit := !hasSigns && strings.EqualFold(tagValue(body, "TRNTYPE"), debitType)
+	if isDebit || strings.HasPrefix(amount, minus) {
 		column = expenseColumn
 	}
 	cells := make([]Cell, statementColumns)
@@ -124,9 +148,17 @@ func transactionCells(body string) ([]Cell, error) {
 }
 
 // statementAmount writes the amount with ".", since some banks use the comma. The
-// format has no thousands.
+// format has no thousands, but some banks write them: with both separators, the
+// last one is of the cents.
 func statementAmount(text string) (string, error) {
-	amount := strings.Replace(strings.TrimSpace(text), ",", ".", 1)
+	amount := strings.TrimSpace(text)
+	switch dot, comma := strings.LastIndexByte(amount, '.'), strings.LastIndexByte(amount, ','); {
+	case dot >= 0 && comma > dot:
+		amount = strings.ReplaceAll(amount, ".", "")
+	case comma >= 0 && dot > comma:
+		amount = strings.ReplaceAll(amount, ",", "")
+	}
+	amount = strings.Replace(amount, ",", ".", 1)
 	if _, err := strconv.ParseFloat(amount, 64); err != nil {
 		return "", fmt.Errorf("%w: a transaction without an amount", ErrUnreadable)
 	}
