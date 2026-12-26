@@ -43,6 +43,15 @@ var monthNames = map[string]time.Month{
 	"nov": time.November, "dez": time.December, "dec": time.December,
 }
 
+// weekdays may come around a date, and say nothing that the date does not.
+var weekdays = map[string]bool{
+	"feira": true, "domingo": true, "segunda": true, "terça": true, "quarta": true, "quinta": true,
+	"sexta": true, "sábado": true, "sabado": true,
+	"dom": true, "seg": true, "ter": true, "qua": true, "qui": true, "sex": true, "sáb": true, "sab": true,
+	"sunday": true, "monday": true, "tuesday": true, "wednesday": true, "thursday": true, "friday": true,
+	"saturday": true, "sun": true, "mon": true, "tue": true, "wed": true, "thu": true, "fri": true, "sat": true,
+}
+
 // Dates reads the dates of a column. The zero value reads "04/05/2026" as a
 // Brazilian does: the fourth of May.
 type Dates struct {
@@ -125,7 +134,8 @@ func (d Dates) parseSerial(text string) (calendar.Date, bool) {
 	return checked(instant.Year(), int(instant.Month()), instant.Day())
 }
 
-// split returns the parts of a date, without the time and the words that join them.
+// split returns the parts of a date, without the time, the day of the week and the
+// words that join them.
 func split(text string) []string {
 	if clock := strings.IndexByte(text, ':'); clock >= 0 {
 		start := strings.LastIndexAny(text[:clock], " T,")
@@ -139,7 +149,7 @@ func split(text string) []string {
 	})
 	kept := parts[:0]
 	for _, part := range parts {
-		if !isJoining(part) && !isHour(part) {
+		if !isJoining(part) && !isHour(part) && !weekdays[strings.ToLower(part)] {
 			kept = append(kept, part)
 		}
 	}

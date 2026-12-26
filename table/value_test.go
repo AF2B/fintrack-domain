@@ -71,6 +71,7 @@ func TestDates(t *testing.T) {
 		"2026-04-05", "2026/04/05", "2026-04-05T10:30:00Z", "2026-04-05 10:30", "20260405", "05/04/2026",
 		"5/4/2026", "05/04/26", "05-04-2026", "05.04.2026", "05/04/2026 10:30:15", "05/abr/2026", "5 abr 2026",
 		"5 de abril de 2026", "Apr 5, 2026", "5 April 2026",
+		"domingo, 5 de abril de 2026", "Dom 05/04/2026", "05/04/2026 (dom)", "Sunday, April 5, 2026",
 		"05/04/2026 às 10:30", "5 de abril de 2026 às 10:30", "05/04/2026 10h30", "05/04/2026 às 10h",
 	} {
 		got, valid := table.Dates{}.Parse(table.Cell{Text: text})
@@ -88,6 +89,7 @@ func TestDates(t *testing.T) {
 
 	for _, text := range []string{
 		"", "Total", "31/02/2026", "2026-13-01", "04/15/2026", "05/04", "1/1/1", "10:30", "5 xyz 2026", "46117",
+		"Sexto 05/04/2026",
 	} {
 		_, valid := table.Dates{}.Parse(table.Cell{Text: text})
 		require.False(t, valid, text)
@@ -169,6 +171,19 @@ func FuzzAmountStaysInRange(f *testing.F) {
 			require.LessOrEqual(t, max(amount, -amount), money.MaxAmount)
 		}
 	})
+}
+
+// The long date of Excel starts with the day of the week.
+func TestDatesWithTheDayOfTheWeek(t *testing.T) {
+	for index, name := range []string{
+		"segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "SEXTA-FEIRA", "sábado", "domingo",
+		"seg", "ter", "qua", "qui", "sex", "sáb", "dom", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun",
+	} {
+		day := index%7 + 6
+		got, valid := table.Dates{}.Parse(table.Cell{Text: fmt.Sprintf("%s, %d de abril de 2026", name, day)})
+		require.True(t, valid, name)
+		require.Equal(t, fmt.Sprintf("2026-04-%02d", day), got.String())
+	}
 }
 
 // Every day of the accepted years reads back, in each order.
