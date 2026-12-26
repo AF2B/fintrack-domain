@@ -129,6 +129,7 @@ func TestSeparatedTexts(t *testing.T) {
 	tests := map[string]string{
 		"semicolon":     semicolons,
 		"comma":         "Data,Descrição,Valor\r\n15/04/2026,\"Pão, café\",\"10,50\"\r\n",
+		"comma, space":  "\"Data\", \"Descrição\", \"Valor\"\n15/04/2026, \"Pão, café\", \"10,50\"\n",
 		"tab":           "Data\tDescrição\tValor\n15/04/2026\tPão, café\t10,50",
 		"bar":           "Data|Descrição|Valor\n15/04/2026|Pão, café|10,50",
 		"named by hint": "sep=;\r\n" + semicolons,
