@@ -23,6 +23,13 @@ const (
 // amountMarks are written around an amount and do not change it.
 var amountMarks = strings.NewReplacer("r$", "", "brl", "", "+", "", " ", "", "\u00a0", "", "\u202f", "")
 
+// directionMarks are written after an amount to tell a debit from a credit. The
+// longest ones come first.
+var directionMarks = [...]struct {
+	suffix  string
+	isDebit bool
+}{{"db", true}, {"dr", true}, {"cr", false}, {"d", true}, {"-", true}, {"c", false}}
+
 // Amounts reads the amounts of some columns. The zero value reads them as a
 // Brazilian writes: "1.234" is a thousand.
 type Amounts struct {
@@ -98,11 +105,11 @@ func unsigned(text string) (digits string, isNegative bool) {
 	if inner, found := strings.CutPrefix(digits, "("); found && strings.HasSuffix(inner, ")") {
 		digits, isNegative = strings.TrimSuffix(inner, ")"), true
 	}
-	switch {
-	case strings.HasSuffix(digits, "d"), strings.HasSuffix(digits, "-"):
-		digits, isNegative = digits[:len(digits)-1], true
-	case strings.HasSuffix(digits, "c"):
-		digits = digits[:len(digits)-1]
+	for _, mark := range directionMarks {
+		if rest, found := strings.CutSuffix(digits, mark.suffix); found {
+			digits, isNegative = rest, isNegative || mark.isDebit
+			break
+		}
 	}
 	if rest, found := strings.CutPrefix(digits, "-"); found {
 		digits, isNegative = rest, true
