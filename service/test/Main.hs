@@ -3,6 +3,7 @@ module Main (main) where
 
 import Data.Maybe (maybeToList)
 import Data.Text qualified as Text
+import FinTrack.Service.ClientTest qualified
 import FinTrack.Service.DatabaseTest qualified
 import FinTrack.Service.HttpTest qualified
 import FinTrack.Service.OperationTest qualified
@@ -19,6 +20,7 @@ main = do
       "fintrack-service"
       ( [ FinTrack.Service.SettingsTest.tests
         , FinTrack.Service.OperationTest.tests
+        , FinTrack.Service.ClientTest.tests
         , FinTrack.Service.HttpTest.tests
         ]
           <> (FinTrack.Service.DatabaseTest.tests . Text.pack <$> maybeToList database)

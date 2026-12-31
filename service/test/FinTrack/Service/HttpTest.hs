@@ -10,7 +10,7 @@ import Data.Proxy (Proxy (..))
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Encoding (decodeUtf8Lenient)
-import FinTrack.Service.Http (Health, Service (..), application, health)
+import FinTrack.Service.Http (Health, Service (..), application, health, refusing, surrounded)
 import FinTrack.Service.Http.Action (Action)
 import FinTrack.Service.Http.Action qualified as Action
 import FinTrack.Service.Http.Combinators
@@ -134,6 +134,16 @@ tests = withResource Metrics.new (const (pure ())) $ \metrics ->
         named "GET" ["orders", "123"] @?= Just "GET /orders/{id}"
         named "GET" ["orders", "recent"] @?= Just "GET /orders/recent"
         named "GET" ["orders"] @?= Nothing
+    , testCase "a program may refuse what no API answers" $ do
+        metrics' <- metrics
+        let service = Service{logger = Log.silent, metrics = metrics', timeLimit = 1}
+            program = surrounded service (\_ _ -> Just "/anything") (refusing Problem.tooLarge)
+        response <-
+          runSession
+            (request (setPath defaultRequest{requestHeaders = [(requestIdHeader, order)]} "/x"))
+            program
+        statusCode (simpleStatus response) @?= 413
+        assertBool "with its identifier" (decodeUtf8Lenient order `Text.isInfixOf` bodyText response)
     , testCase "the metrics count by route" $ do
         _ <- ask metrics "GET" ("/orders/" <> order) owner ""
         response <- runSession (request (setPath defaultRequest "/metrics")) Metrics.application

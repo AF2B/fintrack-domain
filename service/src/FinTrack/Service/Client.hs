@@ -4,11 +4,13 @@ module FinTrack.Service.Client
   , new
   , get
   , send
+  , exchange
+  , unusable
   , Query
   )
 where
 
-import Control.Exception (try)
+import Control.Exception (Handler (..), IOException, catches)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Reader (asks)
 import Data.Aeson (FromJSON, (.=))
@@ -27,7 +29,7 @@ import FinTrack.Service.Log qualified as Log
 import FinTrack.Service.Problem (Problem)
 import Network.HTTP.Client (HttpException, Manager, Request (..), Response (..))
 import Network.HTTP.Client qualified as Http
-import Network.HTTP.Types (statusCode, statusIsSuccessful)
+import Network.HTTP.Types (Status, statusCode, statusIsSuccessful)
 
 -- | Another service.
 data Client = Client
@@ -62,7 +64,7 @@ get client owner path query = do
   content <- send client owner path query id
   either (\cause -> unusable client path ("error" .= cause)) pure (Json.eitherDecode content)
 
--- | Sends a request and gives the whole body of its answer.
+-- | Sends a request and gives the whole body of a good answer.
 send
   :: Client
   -> Owner
@@ -72,39 +74,54 @@ send
   -> (Request -> Request)
   -- ^ what else the request has: a method or a body
   -> Action LazyBytes.ByteString
-send client (Owner identifier) path query change = do
+send client owner path query change = do
+  (status, content) <- exchange client owner path query change
+  if statusIsSuccessful status
+    then pure content
+    else unusable client path ("status" .= statusCode status)
+
+-- | Sends a request and gives its status and its body, whatever they are.
+exchange
+  :: Client
+  -> Owner
+  -> Text
+  -> Query
+  -> (Request -> Request)
+  -> Action (Status, LazyBytes.ByteString)
+exchange client (Owner identifier) path query change = do
   requestId <- asks (.requestId)
-  let request =
-        change
-          ( Http.setQueryString
-              [(name, Just (encodeUtf8 text)) | (name, text) <- query]
-              (Http.parseRequest_ (Text.unpack (client.base <> path)))
-          )
-      headers = [(ownerHeader, Uuid.toASCIIBytes identifier), (requestIdHeader, encodeUtf8 requestId)]
-  result <-
-    liftIO
-      ( try
-          ( Http.withResponse
-              request{requestHeaders = headers <> requestHeaders request}
-              client.manager
-              limited
-          )
-      )
-  case result of
-    Left exception -> unusable client path ("error" .= Text.show (exception :: HttpException))
-    Right (status, _) | not (statusIsSuccessful status) -> unusable client path ("status" .= statusCode status)
+  let headers = [(ownerHeader, Uuid.toASCIIBytes identifier), (requestIdHeader, encodeUtf8 requestId)]
+      request = change (Http.setQueryString [(name, Just (encodeUtf8 text)) | (name, text) <- query] target)
+      complete = request{requestHeaders = headers <> requestHeaders request}
+  liftIO (attempt (Http.withResponse complete client.manager limited)) >>= \case
+    Left cause -> unusable client path ("error" .= cause)
     Right (_, Nothing) -> unusable client path ("error" .= ("the answer is too large" :: Text))
-    Right (_, Just content) -> pure content
+    Right (status, Just content) -> pure (status, content)
  where
+  target = Http.parseRequest_ (Text.unpack (client.base <> path))
   limited response = do
     content <- Http.brReadSome (responseBody response) (maximumBytes + 1)
-    pure
-      ( responseStatus response
-      , if LazyBytes.length content > fromIntegral maximumBytes then Nothing else Just content
-      )
+    let isWhole = LazyBytes.length content <= fromIntegral maximumBytes
+    pure (responseStatus response, if isWhole then Just content else Nothing)
   maximumBytes = 64 * 1024 * 1024
 
-unusable :: Client -> Text -> Pair -> Action a
+-- | Turns what the network does wrong into its description. A connection may also break in
+-- the middle of an answer, where the client library tells nothing about it.
+attempt :: IO a -> IO (Either Text a)
+attempt action =
+  (Right <$> action)
+    `catches` [ Handler (\exception -> pure (Left (Text.show (exception :: HttpException))))
+              , Handler (\exception -> pure (Left (Text.show (exception :: IOException))))
+              ]
+
+-- | Records why another service did not help, and refuses the request.
+unusable
+  :: Client
+  -> Text
+  -- ^ the path that was asked
+  -> Pair
+  -- ^ the cause, for the log
+  -> Action a
 unusable client path cause = do
   Action.logged
     (\logger -> Log.warning logger "another service did not answer" ["path" .= path, cause])

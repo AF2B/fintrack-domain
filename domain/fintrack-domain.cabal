@@ -1,6 +1,6 @@
 cabal-version: 3.0
 name:          fintrack-domain
-version:       9.0.0
+version:       10.0.0
 synopsis:      The vocabulary shared by the services of FinTrack
 license:       MIT
 build-type:    Simple
