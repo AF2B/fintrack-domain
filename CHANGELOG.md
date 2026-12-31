@@ -2,6 +2,11 @@
 
 What each version brought. The newest one comes first.
 
+## v12 (2026-12-31)
+
+- A restart of the database is not noticed by who uses the application: before, the first requests after it failed
+- A program that cannot start tells the reason in one line, such as the setting that is missing
+
 ## v11 (2026-12-31)
 
 - A file above the limit is always answered with its reason: before, the connection could break and the person saw a network error

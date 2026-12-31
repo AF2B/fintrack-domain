@@ -9,6 +9,7 @@ module FinTrack.Service.Program
   )
 where
 
+import Control.Exception (Exception (..), Handler (..), IOException, catches)
 import Control.Monad (join)
 import Data.Foldable (fold)
 import Data.Text (Text)
@@ -71,8 +72,16 @@ runOne version program = start version program.summary (foldMap single program.c
   single one = subcommand one.name one.summary (pure one.action)
 
 start :: Text -> Text -> Mod CommandFields (IO ()) -> IO ()
-start version summary choices = join (customExecParser (prefs showHelpOnEmpty) (info parser (progDesc (Text.unpack summary))))
+start version summary choices =
+  join (customExecParser (prefs showHelpOnEmpty) (info parser (progDesc (Text.unpack summary))))
+    `catches` explained
  where
+  -- What whoever starts the program can solve is told in plain words, without a trace.
+  explained =
+    [ Handler (\problems -> die (displayException (problems :: Settings.Problems)))
+    , Handler (\failure -> die (displayException (failure :: Database.DatabaseFailure)))
+    , Handler (\failure -> die (displayException (failure :: IOException)))
+    ]
   parser = hsubparser (choices <> versionCommand) <**> helper
   versionCommand = subcommand "version" "Print the version of the program" (pure (Text.putStrLn version))
 

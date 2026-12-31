@@ -44,9 +44,12 @@ where
 
 import Control.Exception (Exception (..), bracket, throwIO)
 import Control.Monad.Except (ExceptT, catchError, runExceptT, throwError, withExceptT)
+import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Class (lift)
 import Data.ByteString (ByteString)
+import Data.Either (isRight)
 import Data.Functor.Contravariant ((>$<))
+import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Int (Int64)
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -109,12 +112,14 @@ withDatabase url action = bracket (Pool.acquire Pqi.Ffi.adapter settings) Pool.r
       , Pool.idlenessTimeout (5 * 60)
       , Pool.staticConnectionSettings (Connection.connectionString url)
       ]
-  -- The sum over every instance must stay below the limit of the database.
-  maximumConnections = 10
+
+-- | The sum over every instance must stay below the limit of the database.
+maximumConnections :: Int
+maximumConnections = 10
 
 -- | Tells whether the database answers.
 answers :: Database -> IO Bool
-answers database = either (const False) (const True) <$> Pool.use database.pool (Session.script "SELECT 1")
+answers database = isRight <$> transaction database reading (Session.script "SELECT 1")
 
 -- | Reads or writes, always in a transaction.
 type Query = Session
@@ -124,15 +129,19 @@ type Write refusal = ExceptT refusal Session
 
 -- | Reads from one version of the data, even with many statements.
 run :: Database -> Query a -> IO a
-run database action = use database (inTransaction "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" "COMMIT" action)
+run database action = transaction database reading (orAbandon action <* Session.script "COMMIT") >>= orThrow
+
+reading :: Text
+reading = "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY"
 
 -- | Changes the data.
 write :: Database -> Write refusal a -> IO (Either refusal a)
-write database action = use database $ do
-  Session.script "BEGIN"
-  result <- runExceptT action `catchError` abandon
-  Session.script (either (const "ROLLBACK") (const "COMMIT") result)
-  pure result
+write database action = transaction database "BEGIN" change >>= orThrow
+ where
+  change = do
+    result <- orAbandon (runExceptT action)
+    Session.script (either (const "ROLLBACK") (const "COMMIT") result)
+    pure result
 
 -- | Changes the data of an owner, one change at a time. The rules that read before
 -- writing need no other lock.
@@ -169,17 +178,32 @@ refuse = throwError
 query :: Query a -> Write refusal a
 query = lift
 
-inTransaction :: Text -> Text -> Session a -> Session a
-inTransaction begin end action = do
-  Session.script begin
-  result <- action `catchError` abandon
-  result <$ Session.script end
+orAbandon :: Session a -> Session a
+orAbandon action = action `catchError` \failed -> Session.script "ROLLBACK" >> throwError failed
 
-abandon :: Errors.SessionError -> Session a
-abandon failed = Session.script "ROLLBACK" >> throwError failed
+-- | Runs a transaction. When the database restarts, the connections that wait in the pool
+-- are dead, and each one tells it only when it is used. A transaction that could not even
+-- begin did nothing, so it is safe to try the next connection.
+transaction
+  :: Database
+  -> Text
+  -- ^ the statement that begins it
+  -> Session a
+  -- ^ everything else, until its end
+  -> IO (Either Pool.UsageError a)
+transaction database begin action = attempt maximumConnections
+ where
+  attempt remaining = do
+    hasBegun <- newIORef False
+    result <-
+      Pool.use database.pool (Session.script begin >> liftIO (writeIORef hasBegun True) >> action)
+    isUntouched <- not <$> readIORef hasBegun
+    case result of
+      Left (Pool.SessionUsageError _) | isUntouched && remaining > 0 -> attempt (remaining - 1)
+      _ -> pure result
 
-use :: Database -> Session a -> IO a
-use database session = Pool.use database.pool session >>= either (throwIO . DatabaseFailure . describe) pure
+orThrow :: Either Pool.UsageError a -> IO a
+orThrow = either (throwIO . DatabaseFailure . describe) pure
 
 describe :: Pool.UsageError -> Text
 describe = \case
