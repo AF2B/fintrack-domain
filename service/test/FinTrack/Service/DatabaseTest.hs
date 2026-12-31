@@ -22,7 +22,7 @@ tests :: Text -> TestTree
 tests url =
   testGroup
     "database"
-    [ testCase "steps, changes and turns" (Database.withDatabase url wholeLife)
+    [ testCase "steps, changes and turns" (Database.withDatabase url (wholeLife url))
     , testCase "a database that is down is told, without its password" $
         Database.withDatabase "postgres://user:s3cret@127.0.0.1:1/none" $ \database -> do
           isUp <- Database.answers database
@@ -33,8 +33,8 @@ tests url =
             Right _ -> fail "it answered"
     ]
 
-wholeLife :: Database -> Assertion
-wholeLife database = do
+wholeLife :: Text -> Database -> Assertion
+wholeLife url database = do
   reset
   Migration.migrate database steps >>= (@?= Right ())
   Migration.migrate database steps >>= (@?= Right ())
@@ -42,6 +42,7 @@ wholeLife database = do
   writesAndReads owner
   refusedLeavesNothing owner
   oneAtATime owner
+  survivesARestart owner
   change "UPDATE schema_migrations SET dirty = true"
   Migration.migrate database steps >>= (@?= Left (Unfinished 2))
   reset
@@ -109,3 +110,31 @@ wholeLife database = do
       for_ (if written == 1 then Nothing else Just ()) Database.refuse
     found <- totalOf owner
     fmap fst found @?= Just (Money.cents 40)
+
+  -- Whoever restarts the database cuts every connection, also the ones that wait.
+  survivesARestart owner = do
+    forConcurrently_ [1 .. 10 :: Int] $ \_ -> totalOf owner
+    cutConnections
+    isUp <- Database.answers database
+    isUp @?= True
+    forConcurrently_ [1 .. 10 :: Int] $ \_ -> totalOf owner
+    cutConnections
+    changed <-
+      Database.writeFor
+        database
+        owner
+        ( Database.query
+            ( Database.execute
+                "UPDATE sample_counters SET total = total WHERE owner_id = $1"
+                (Database.value owner)
+            )
+        )
+    changed @?= (Right 1 :: Either () Int)
+  cutConnections = Database.withDatabase url $ \another -> do
+    cut <-
+      Database.run another $
+        Database.rows
+          "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend'"
+          mempty
+          Database.column
+    assertBool "some connection was cut" (or cut)
