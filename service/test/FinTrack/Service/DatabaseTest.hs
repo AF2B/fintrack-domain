@@ -119,7 +119,16 @@ wholeLife url database = do
     isUp @?= True
     forConcurrently_ [1 .. 10 :: Int] $ \_ -> totalOf owner
     cutConnections
-    changed <- Database.writeFor database owner (Database.query (Database.execute "SELECT 1" mempty))
+    changed <-
+      Database.writeFor
+        database
+        owner
+        ( Database.query
+            ( Database.execute
+                "UPDATE sample_counters SET total = total WHERE owner_id = $1"
+                (Database.value owner)
+            )
+        )
     changed @?= (Right 1 :: Either () Int)
   cutConnections = Database.withDatabase url $ \another -> do
     cut <-
