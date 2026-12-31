@@ -1,0 +1,114 @@
+cabal-version: 3.0
+name:          fintrack-domain
+version:       9.0.0
+synopsis:      The vocabulary shared by the services of FinTrack
+license:       MIT
+build-type:    Simple
+tested-with:   GHC ==9.12.4
+
+common shared
+  default-language:   GHC2024
+  default-extensions:
+    DerivingVia
+    DuplicateRecordFields
+    NoFieldSelectors
+    OverloadedRecordDot
+    OverloadedStrings
+    StrictData
+
+  ghc-options:
+    -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns
+    -Wmissing-deriving-strategies -Wmissing-export-lists -Wmissing-home-modules
+    -Wpartial-fields -Wredundant-constraints -Wunused-packages
+
+  build-depends:      base ^>=4.21
+
+library
+  import:          shared
+  hs-source-dirs:  src
+  exposed-modules:
+    FinTrack.Calendar
+    FinTrack.Category
+    FinTrack.Decimal
+    FinTrack.Direction
+    FinTrack.Money
+    FinTrack.Table
+    FinTrack.Table.Amount
+    FinTrack.Table.Date
+    FinTrack.Table.Header
+    FinTrack.Table.Name
+    FinTrack.Table.Writing
+
+  other-modules:
+    FinTrack.Table.Archive
+    FinTrack.Table.Binary
+    FinTrack.Table.Compound
+    FinTrack.Table.Document
+    FinTrack.Table.Entity
+    FinTrack.Table.OldText
+    FinTrack.Table.OldWorkbook
+    FinTrack.Table.Page
+    FinTrack.Table.Plain
+    FinTrack.Table.Separated
+    FinTrack.Table.Sheet
+    FinTrack.Table.Statement
+    FinTrack.Table.Workbook
+    FinTrack.Table.Xml
+
+  build-depends:
+    , aeson              ^>=2.2
+    , bytestring         ^>=0.12
+    , containers         ^>=0.7
+    , http-api-data      >=0.6 && <0.8
+    , scientific         ^>=0.3
+    , tagsoup            ^>=0.14
+    , text               ^>=2.1
+    , time               ^>=1.14
+    , unicode-transforms ^>=0.4
+    , uuid-types         ^>=1.0
+    , vector             ^>=0.13
+    , xeno               ^>=0.6
+    , zip-archive        ^>=0.5
+
+test-suite fintrack-domain-test
+  import:         shared
+  type:           exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is:        Main.hs
+  ghc-options:    -threaded -with-rtsopts=-N
+  other-modules:
+    FinTrack.CalendarTest
+    FinTrack.CategoryTest
+    FinTrack.MoneyTest
+    FinTrack.Table.AmountTest
+    FinTrack.Table.Build
+    FinTrack.Table.DateTest
+    FinTrack.Table.StatementTest
+    FinTrack.Table.TextTest
+    FinTrack.Table.WorkbookTest
+    FinTrack.Table.WritingTest
+
+  build-depends:
+    , aeson           ^>=2.2
+    , bytestring      ^>=0.12
+    , fintrack-domain
+    , hedgehog        ^>=1.7
+    , tasty           ^>=1.5
+    , tasty-hedgehog  ^>=1.4
+    , tasty-hunit     ^>=0.10
+    , text            ^>=2.1
+    , time            ^>=1.14
+    , vector          ^>=0.13
+    , zip-archive     ^>=0.5
+
+benchmark fintrack-domain-bench
+  import:         shared
+  type:           exitcode-stdio-1.0
+  hs-source-dirs: bench
+  main-is:        Main.hs
+  ghc-options:    -with-rtsopts=-T
+  build-depends:
+    , bytestring      ^>=0.12
+    , fintrack-domain
+    , tasty-bench     >=0.4 && <0.6
+    , text            ^>=2.1

@@ -1,0 +1,130 @@
+cabal-version: 3.0
+name:          fintrack-service
+version:       9.0.0
+synopsis:      What every service of FinTrack does in the same way
+license:       MIT
+build-type:    Simple
+tested-with:   GHC ==9.12.4
+
+common shared
+  default-language:   GHC2024
+  default-extensions:
+    DerivingVia
+    DuplicateRecordFields
+    NoFieldSelectors
+    OverloadedRecordDot
+    OverloadedStrings
+    StrictData
+
+  ghc-options:
+    -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns
+    -Wmissing-deriving-strategies -Wmissing-export-lists -Wmissing-home-modules
+    -Wpartial-fields -Wredundant-constraints -Wunused-packages
+
+  build-depends:      base ^>=4.21
+
+library
+  import:          shared
+  hs-source-dirs:  src
+  exposed-modules:
+    FinTrack.Service
+    FinTrack.Service.Client
+    FinTrack.Service.Database
+    FinTrack.Service.Fields
+    FinTrack.Service.Http
+    FinTrack.Service.Http.Action
+    FinTrack.Service.Http.Combinators
+    FinTrack.Service.Http.File
+    FinTrack.Service.Http.Routes
+    FinTrack.Service.Identifier
+    FinTrack.Service.Log
+    FinTrack.Service.Metrics
+    FinTrack.Service.Migration
+    FinTrack.Service.Problem
+    FinTrack.Service.Program
+    FinTrack.Service.Report
+    FinTrack.Service.Server
+    FinTrack.Service.Settings
+    FinTrack.Service.Turns
+
+  build-depends:
+    , aeson                  ^>=2.2
+    , async                  ^>=2.2
+    , bytestring             ^>=0.12
+    , containers             ^>=0.7
+    , crypton                ^>=2.3
+    , fintrack-domain
+    , hasql                  ^>=2.2
+    , hasql-pool             ^>=1.7
+    , http-client            ^>=0.7
+    , http-client-tls        ^>=0.4
+    , http-types             ^>=0.12
+    , mtl                    ^>=2.3
+    , network                ^>=3.2
+    , optparse-applicative   >=0.18 && <0.20
+    , pqi-ffi                ^>=1.0
+    , prometheus-client      ^>=1.1
+    , prometheus-metrics-ghc ^>=1.0
+    , servant                ^>=0.20
+    , servant-server         ^>=0.20
+    , stm                    ^>=2.5
+    , streaming-commons      ^>=0.2
+    , text                   ^>=2.1
+    , time                   ^>=1.14
+    , transformers           ^>=0.6
+    , tz                     ^>=0.1
+    , unix                   ^>=2.8
+    , uuid-types             ^>=1.0    , wai                    ^>=3.2
+    , wai-extra              ^>=3.1
+
+    , warp                   ^>=3.4
+
+-- What the tests of every service need.
+library testing
+  import:          shared
+  visibility:      public
+  hs-source-dirs:  testing
+  exposed-modules: FinTrack.Service.Testing
+  build-depends:
+    , aeson            ^>=2.2
+    , bytestring       ^>=0.12
+    , fintrack-service
+    , http-types       ^>=0.12
+    , tasty            ^>=1.5
+    , tasty-hunit      ^>=0.10
+    , text             ^>=2.1
+    , uuid-types       ^>=1.0
+    , wai              ^>=3.2
+    , wai-extra        ^>=3.1
+
+test-suite fintrack-service-test
+  import:         shared
+  type:           exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is:        Main.hs
+  ghc-options:    -threaded -with-rtsopts=-N
+  other-modules:
+    FinTrack.Service.DatabaseTest
+    FinTrack.Service.HttpTest
+    FinTrack.Service.OperationTest
+    FinTrack.Service.SettingsTest
+
+  build-depends:
+    , aeson            ^>=2.2
+    , async            ^>=2.2
+    , bytestring       ^>=0.12
+    , fintrack-domain
+    , fintrack-service
+    , http-client      ^>=0.7
+    , http-types       ^>=0.12
+    , servant          ^>=0.20
+    , servant-server   ^>=0.20
+    , stm              ^>=2.5
+    , tasty            ^>=1.5
+    , tasty-hunit      ^>=0.10
+    , temporary        ^>=1.3
+    , text             ^>=2.1
+    , uuid-types       ^>=1.0
+    , wai              ^>=3.2
+    , wai-extra        ^>=3.1
+    , warp             ^>=3.4
