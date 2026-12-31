@@ -1,7 +1,5 @@
 # Build and test output
 /bin/
-*.test
-*.out
 
 # Local configuration: values never belong in the repository
 .env
@@ -12,3 +10,8 @@
 .idea/
 .vscode/
 .DS_Store
+
+# Haskell
+dist-newstyle/
+dist-dev/
+cabal.project.local*

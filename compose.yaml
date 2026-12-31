@@ -1,0 +1,17 @@
+# The database of the tests. Nothing here is secret: only this machine reaches it.
+name: fintrack-domain
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: test
+    ports:
+      - "127.0.0.1:${DB_PORT:-54330}:5432"
+    tmpfs: [/var/lib/postgresql]
+    healthcheck:
+      test: [CMD, pg_isready, --username=postgres, --host=127.0.0.1]
+      interval: 1s
+      timeout: 3s
+      retries: 30
