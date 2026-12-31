@@ -51,7 +51,13 @@ import FinTrack.Service.Metrics qualified as Metrics
 import FinTrack.Service.Migration (Migration)
 import FinTrack.Service.Migration qualified as Migration
 import Network.HTTP.Types (Method, RequestHeaders, ResponseHeaders, statusCode)
-import Network.Wai (Application, requestHeaders, requestMethod)
+import Network.Wai
+  ( Application
+  , RequestBodyLength (..)
+  , requestBodyLength
+  , requestHeaders
+  , requestMethod
+  )
 import Network.Wai.Test
   ( SRequest (..)
   , SResponse (..)
@@ -166,6 +172,7 @@ send person method path headers content = do
       defaultRequest
         { requestMethod = method
         , requestHeaders = (ownerHeader, Uuid.toASCIIBytes person.owner) : headers
+        , requestBodyLength = KnownLength (fromIntegral (LazyBytes.length content))
         }
       (encodeUtf8 path :: ByteString)
 

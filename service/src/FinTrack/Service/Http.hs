@@ -3,6 +3,13 @@
 module FinTrack.Service.Http
   ( Service (..)
   , application
+
+    -- * Parts of an application
+  , surrounded
+  , answering
+  , refusing
+
+    -- * Health
   , Health
   , HealthRoutes (..)
   , health
@@ -35,6 +42,7 @@ import FinTrack.Service.Log (Logger)
 import FinTrack.Service.Log qualified as Log
 import FinTrack.Service.Metrics (Metrics)
 import FinTrack.Service.Metrics qualified as Metrics
+import FinTrack.Service.Problem (Problem)
 import FinTrack.Service.Problem qualified as Problem
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
@@ -43,6 +51,7 @@ import Network.Wai (Middleware, Request (..), mapResponseHeaders, responseStatus
 import Servant.API
 import Servant.Server hiding (respond, route)
 import Servant.Server.Generic (AsServerT)
+import Servant.Server.Internal (responseServerError)
 import System.Timeout (timeout)
 
 -- | What a service needs to answer.
@@ -62,7 +71,26 @@ application
   -> ServerT api Action
   -- ^ one action for each route
   -> Application
-application service api actions = identify . withoutEmptyValues . observe service (patternOf (routes api)) $ \request ->
+application service api actions = surrounded service (patternOf (routes api)) (answering service api actions)
+
+-- | Does what every service does around whatever answers the requests: it gives each one an
+-- identifier, and records it in the log and in the metrics.
+surrounded
+  :: Service
+  -> (Method -> [Text] -> Maybe Text)
+  -- ^ the name of the route of a request, which never has a value that somebody typed
+  -> Middleware
+surrounded service patternFor = identify . withoutEmptyValues . observe service patternFor
+
+-- | Answers the requests of an API, and nothing else.
+answering
+  :: forall api
+   . (HasServer api '[ErrorFormatters])
+  => Service
+  -> Proxy api
+  -> ServerT api Action
+  -> Application
+answering service api actions request =
   serveWithContext
     api
     (formatters :. EmptyContext)
@@ -70,6 +98,10 @@ application service api actions = identify . withoutEmptyValues . observe servic
     request
  where
   formatting = Proxy @'[ErrorFormatters]
+
+-- | Answers any request with a problem.
+refusing :: Problem -> Application
+refusing problem request respond = respond (responseServerError (refusal problem request))
 
 -- | Runs the action of a request. Whatever fails, one request never takes the others down.
 answer :: Service -> Request -> Action a -> Handler a
@@ -109,7 +141,9 @@ formatters =
  where
   badRequest = refusal Problem.badRequest
   notFound = refusal Problem.notFound
-  refusal problem request = failureResponse (requestIdOf request) (Problem.failure problem)
+
+refusal :: Problem -> Request -> ServerError
+refusal problem request = failureResponse (requestIdOf request) (Problem.failure problem)
 
 -- | Gives every request an identifier, kept when the caller sends a valid one.
 identify :: Middleware

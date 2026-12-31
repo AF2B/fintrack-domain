@@ -2,6 +2,11 @@
 
 What each version brought. The newest one comes first.
 
+## v10 (2026-12-31)
+
+- A program can answer some requests by itself and send the others somewhere else, with the same identifier, log and metrics
+- A service may read any answer of another one, and a connection that breaks in the middle is told as a service that does not answer
+
 ## v9 (2026-12-31)
 
 - The vocabulary is written in Haskell, with the same rules and the same formats of file

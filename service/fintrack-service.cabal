@@ -1,6 +1,6 @@
 cabal-version: 3.0
 name:          fintrack-service
-version:       9.0.0
+version:       10.0.0
 synopsis:      What every service of FinTrack does in the same way
 license:       MIT
 build-type:    Simple
@@ -74,9 +74,9 @@ library
     , transformers           ^>=0.6
     , tz                     ^>=0.1
     , unix                   ^>=2.8
-    , uuid-types             ^>=1.0    , wai                    ^>=3.2
+    , uuid-types             ^>=1.0
+    , wai                    ^>=3.2
     , wai-extra              ^>=3.1
-
     , warp                   ^>=3.4
 
 -- What the tests of every service need.
@@ -104,6 +104,7 @@ test-suite fintrack-service-test
   main-is:        Main.hs
   ghc-options:    -threaded -with-rtsopts=-N
   other-modules:
+    FinTrack.Service.ClientTest
     FinTrack.Service.DatabaseTest
     FinTrack.Service.HttpTest
     FinTrack.Service.OperationTest
