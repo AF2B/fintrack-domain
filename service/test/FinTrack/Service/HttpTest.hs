@@ -38,6 +38,8 @@ data OrderRoutes mode = OrderRoutes
         :- Owned :> "orders" :> "recent" :> QueryParam' '[Required, Strict] "count" Int :> Get '[JSON] Int
   , create :: mode :- Owned :> "orders" :> RequestKey :> JsonBody 1 [Int] :> PostCreated '[JSON] Int
   , upload :: mode :- Owned :> "files" :> FileBody 2 :> Put '[JSON] Int
+  , import' :: mode :- Owned :> "imports" :> FilesBody 1 :> Post '[JSON] [Text]
+  , search :: mode :- "search" :> QueryParam "limit" Int :> Get '[JSON] (Maybe Int)
   , break' :: mode :- "break" :> Get '[JSON] Int
   , wait :: mode :- "wait" :> Get '[JSON] Int
   }
@@ -55,6 +57,8 @@ orders =
               (Problem.invalidLines (replicate 200 LineError{place = InFile "a.csv", line = 2, column = "Valor"}))
           else pure (sum numbers)
     , upload = \_ content -> pure (Bytes.length content)
+    , import' = \_ files -> pure [Text.show (file.name, Bytes.length file.content) | file <- files]
+    , search = pure
     , break' = liftIO (fail "the password is s3cret")
     , wait = liftIO (threadDelay 5_000_000) >> pure 1
     }
@@ -78,6 +82,29 @@ tests = withResource Metrics.new (const (pure ())) $ \metrics ->
         answers metrics "POST" "/orders" owner (LazyBytes.replicate (1024 * 1024 + 1) 32) 413 "too_large"
         answers metrics "PUT" "/files" owner (LazyBytes.replicate (2 * 1024 * 1024) 32) 200 "2097152"
         answers metrics "PUT" "/files" owner (LazyBytes.replicate (2 * 1024 * 1024 + 1) 32) 413 "too_large"
+    , testCase "a form carries files with their names" $ do
+        let form = [("Content-Type", "multipart/form-data; boundary=limit")] <> owner
+            file name content =
+              "--limit\r\nContent-Disposition: form-data; name=\"files\"; filename=\""
+                <> name
+                <> "\"\r\n\r\n"
+                <> content
+                <> "\r\n"
+            large = LazyBytes.replicate (1024 * 1024) 32
+        answers
+          metrics
+          "POST"
+          "/imports"
+          form
+          (file "a.csv" "12" <> file "b.csv" "" <> "--limit--\r\n")
+          200
+          "a.csv"
+        answers metrics "POST" "/imports" form "--limit--\r\n" 200 "[]"
+        answers metrics "POST" "/imports" form (file "a.csv" large <> "--limit--\r\n") 413 "too_large"
+    , testCase "an empty value is the same as an absent one" $ do
+        answers metrics "GET" "/search?limit=" [] "" 200 "null"
+        answers metrics "GET" "/search?limit=3" [] "" 200 "3"
+        answers metrics "POST" "/orders" (("Idempotency-Key", "") : owner) "[1]" 201 "1"
     , testCase "a good request is answered" $ do
         answers metrics "POST" "/orders" owner "[1,2]" 201 "3"
         answers metrics "GET" "/orders/recent?count=7" owner "" 200 "7"

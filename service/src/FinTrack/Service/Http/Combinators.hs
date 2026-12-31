@@ -10,6 +10,8 @@ module FinTrack.Service.Http.Combinators
   , ownerHeader
   , JsonBody
   , FileBody
+  , FilesBody
+  , Upload (..)
   , Id
   , RequestKey
   , failureResponse
@@ -18,12 +20,14 @@ module FinTrack.Service.Http.Combinators
   )
 where
 
+import Control.Exception (try)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson (FromJSON)
 import Data.Aeson qualified as Json
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as Bytes
 import Data.ByteString.Lazy qualified as LazyBytes
+import Data.IORef (atomicModifyIORef', newIORef)
 import Data.Kind (Type)
 import Data.Proxy (Proxy (..))
 import Data.Text (Text)
@@ -40,6 +44,14 @@ import Network.Wai
   , getRequestBodyChunk
   , requestBodyLength
   , requestHeaders
+  )
+import Network.Wai.Parse
+  ( FileInfo (..)
+  , RequestBodyType (..)
+  , RequestParseException
+  , getRequestBodyType
+  , lbsBackEnd
+  , sinkRequestBody
   )
 import Servant.API (Capture, Header, (:>))
 import Servant.Server
@@ -109,6 +121,40 @@ instance (HasServer api context, KnownNat megabytes) => HasServer (FileBody mega
       (Proxy @api)
       context
       (addBodyCheck server (pure ()) (const (withRequest (limitedBody (Proxy @megabytes)))))
+
+-- | A form with many files, all of them under the name @files@, as a browser sends them.
+data FilesBody (megabytes :: Nat)
+
+-- | A file of a form.
+data Upload = Upload
+  { name :: Text
+  , content :: ByteString
+  }
+  deriving stock (Eq, Show)
+
+instance (HasServer api context, KnownNat megabytes) => HasServer (FilesBody megabytes :> api) context where
+  type ServerT (FilesBody megabytes :> api) m = [Upload] -> ServerT api m
+  hoistServerWithContext _ context change server = hoistServerWithContext (Proxy @api) context change . server
+  route _ context server = route (Proxy @api) context (addBodyCheck server (pure ()) (const (withRequest uploads)))
+   where
+    uploads request = do
+      content <- limitedBody (Proxy @megabytes) request
+      liftIO (uploadsOf request content)
+        >>= maybe (refuse request (Problem.failure Problem.badRequest)) pure
+
+-- | Reads the files of a form. Nothing means that the body is not a form, or is broken.
+uploadsOf :: Request -> ByteString -> IO (Maybe [Upload])
+uploadsOf request content = case getRequestBodyType request of
+  Just (Multipart boundary) -> do
+    unread <- newIORef [content]
+    let chunk = atomicModifyIORef' unread (\chunks -> (drop 1 chunks, Bytes.concat (take 1 chunks)))
+    parsed <- try (sinkRequestBody lbsBackEnd (Multipart boundary) chunk)
+    pure $ case parsed of
+      Left (_ :: RequestParseException) -> Nothing
+      Right (_, files) -> Just [uploadOf file | ("files", file) <- files]
+  _ -> pure Nothing
+ where
+  uploadOf file = Upload{name = decodeUtf8Lenient (fileName file), content = LazyBytes.toStrict (fileContent file)}
 
 -- | Reads the whole body, up to the limit of the route.
 limitedBody :: (KnownNat megabytes) => Proxy megabytes -> Request -> DelayedIO ByteString

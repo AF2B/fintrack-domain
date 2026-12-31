@@ -62,6 +62,7 @@ instance HasServer SendFile context where
         [ (hContentType, file.mediaType)
         , ("Content-Disposition", disposition file)
         , ("X-Content-Type-Options", "nosniff")
+        , ("Cache-Control", "private, no-store")
         ]
         file.content
 

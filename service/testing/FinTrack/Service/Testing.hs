@@ -14,6 +14,7 @@ module FinTrack.Service.Testing
   , delete
   , send
   , sendFile
+  , sendFiles
 
     -- * Checking
   , expect
@@ -32,6 +33,7 @@ import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy (LazyByteString)
+import Data.ByteString.Lazy qualified as LazyBytes
 import Data.Foldable (toList)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
@@ -59,6 +61,7 @@ import Network.Wai.Test
   , srequest
   )
 import System.Environment (lookupEnv)
+import System.IO (stderr)
 import Test.Tasty (TestTree)
 import Test.Tasty.HUnit (Assertion, assertFailure, testCase)
 
@@ -79,11 +82,12 @@ withTestDatabase migrations build runTests =
       Migration.migrate database migrations >>= either (fail . show) pure
       build database >>= runTests
 
--- | A service that writes no log.
+-- | A service that only writes to the log what broke.
 quietService :: IO Service
 quietService = do
   metrics <- Metrics.new
-  pure Service{logger = Log.silent, metrics, timeLimit = 30}
+  logger <- Log.toHandle Log.Error stderr
+  pure Service{logger, metrics, timeLimit = 30}
 
 -- | Somebody who uses a service.
 data Person = Person
@@ -121,6 +125,23 @@ delete person path = send person "DELETE" path [] ""
 -- | Sends the content of a file as the body.
 sendFile :: Person -> Method -> Text -> LazyByteString -> IO Reply
 sendFile person method path = send person method path []
+
+-- | Sends files, each one with its name, as the form of a browser does.
+sendFiles :: Person -> Text -> [(Text, LazyByteString)] -> IO Reply
+sendFiles person path files =
+  send
+    person
+    "POST"
+    path
+    [("Content-Type", "multipart/form-data; boundary=limit")]
+    (foldMap part files <> "--limit--\r\n")
+ where
+  part (name, content) =
+    "--limit\r\nContent-Disposition: form-data; name=\"files\"; filename=\""
+      <> LazyBytes.fromStrict (encodeUtf8 name)
+      <> "\"\r\n\r\n"
+      <> content
+      <> "\r\n"
 
 -- | Sends any request.
 send

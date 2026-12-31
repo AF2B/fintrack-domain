@@ -3,6 +3,7 @@ module FinTrack.Service.OperationTest (tests) where
 import Control.Concurrent.Async (wait, withAsync)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Concurrent.STM (atomically, check, newTVarIO, readTVar, writeTVar)
+import Control.Monad (when)
 import Data.Aeson ((.=))
 import Data.Aeson qualified as Json
 import Data.Aeson.Types (parseMaybe)
@@ -84,14 +85,17 @@ reportsErrors = do
 endsCleanly :: IO ()
 endsCleanly = do
   isStopped <- newTVarIO False
+  listening <- newEmptyMVar
   started <- newEmptyMVar
   mayAnswer <- newEmptyMVar
   let slow _ respond = putMVar started () >> takeMVar mayAnswer >> respond (responseLBS status200 [] "done")
       port = 18099
+      logger = Log.custom (\_ message _ -> when (message == "listening") (putMVar listening ()))
   manager <- Http.newManager Http.defaultManagerSettings
   withAsync
-    (Server.serveUntil (readTVar isStopped >>= check) Log.silent [(Address "127.0.0.1" port, slow)])
-    $ \server ->
+    (Server.serveUntil (readTVar isStopped >>= check) logger [(Address "127.0.0.1" port, slow)])
+    $ \server -> do
+      takeMVar listening
       withAsync (Http.httpLbs (Http.parseRequest_ ("http://127.0.0.1:" <> show port)) manager) $ \request -> do
         takeMVar started
         atomically (writeTVar isStopped True)

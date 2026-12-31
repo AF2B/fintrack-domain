@@ -17,7 +17,7 @@ import Data.Proxy (Proxy (..))
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Encoding (decodeUtf8Lenient)
-import FinTrack.Service.Http.Combinators (FileBody, JsonBody, Owned)
+import FinTrack.Service.Http.Combinators (FileBody, FilesBody, JsonBody, Owned)
 import GHC.TypeLits (KnownSymbol, Symbol, symbolVal)
 import Servant.API
 
@@ -62,6 +62,9 @@ instance (Routes api) => Routes (JsonBody limit a :> api) where
   routes _ = routes (Proxy @api)
 
 instance (Routes api) => Routes (FileBody limit :> api) where
+  routes _ = routes (Proxy @api)
+
+instance (Routes api) => Routes (FilesBody limit :> api) where
   routes _ = routes (Proxy @api)
 
 instance (Routes api) => Routes (QueryParam' modifiers name a :> api) where

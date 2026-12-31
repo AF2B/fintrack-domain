@@ -20,6 +20,7 @@ import Control.Exception
 import Control.Monad.Except (throwError)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson ((.=))
+import Data.ByteString qualified as Bytes
 import Data.Maybe (fromMaybe, isJust)
 import Data.Proxy (Proxy (..))
 import Data.Text (Text)
@@ -61,13 +62,12 @@ application
   -> ServerT api Action
   -- ^ one action for each route
   -> Application
-application service api actions =
-  identify . observe service (patternOf (routes api)) $ \request ->
-    serveWithContext
-      api
-      (formatters :. EmptyContext)
-      (hoistServerWithContext api formatting (answer service request) actions)
-      request
+application service api actions = identify . withoutEmptyValues . observe service (patternOf (routes api)) $ \request ->
+  serveWithContext
+    api
+    (formatters :. EmptyContext)
+    (hoistServerWithContext api formatting (answer service request) actions)
+    request
  where
   formatting = Proxy @'[ErrorFormatters]
 
@@ -120,6 +120,16 @@ identify next request respond = do
       -- Each route answers in one format, whatever the caller prefers.
       others = filter ((`notElem` [requestIdHeader, hAccept]) . fst) (requestHeaders request)
   next request{requestHeaders = header : others} (respond . mapResponseHeaders (header :))
+
+-- | Takes out the parameters and the headers without a value: a form sends them for what the
+-- person left blank, and they mean the same as absent ones.
+withoutEmptyValues :: Middleware
+withoutEmptyValues next request =
+  next
+    request
+      { queryString = filter (maybe True (not . Bytes.null) . snd) (queryString request)
+      , requestHeaders = filter (not . Bytes.null . snd) (requestHeaders request)
+      }
 
 -- | Records and logs every request.
 observe :: Service -> (Method -> [Text] -> Maybe Text) -> Middleware
