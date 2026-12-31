@@ -1,6 +1,6 @@
 cabal-version: 3.0
 name:          fintrack-service
-version:       10.0.0
+version:       11.0.0
 synopsis:      What every service of FinTrack does in the same way
 license:       MIT
 build-type:    Simple

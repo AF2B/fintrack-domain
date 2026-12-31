@@ -146,7 +146,7 @@ brought. A service takes a version in its `cabal.project`:
 source-repository-package
   type:     git
   location: https://github.com/AF2B/fintrack-domain.git
-  tag:      v10
+  tag:      v11
   subdir:   domain service
 ```
 

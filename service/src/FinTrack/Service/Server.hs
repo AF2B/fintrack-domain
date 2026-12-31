@@ -40,12 +40,16 @@ serveUntil stopped logger = mapConcurrently_ $ \(address, application) ->
     Warp.setGracefulShutdownTimeout (Just shutdownSeconds)
       . Warp.setTimeout idleSeconds
       . Warp.setMaxTotalHeaderLength maximumHeaderBytes
+      . Warp.setMaximumBodyFlush (Just maximumRefusedBytes)
       . Warp.setServerName ""
       . Warp.setOnException (\_ _ -> pure ()) -- broken connections of the clients
       $ Warp.defaultSettings
   shutdownSeconds = 20
   idleSeconds = 60
   maximumHeaderBytes = 64 * 1024
+  -- A file that is too large is refused before it arrives. Whoever sends it only reads the
+  -- answer at the end, so the rest is received and thrown away.
+  maximumRefusedBytes = 128 * 1024 * 1024
 
 listenOn :: Address -> IO Socket
 listenOn address =

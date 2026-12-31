@@ -6,4 +6,4 @@
     - {name: [head, tail, init, last, "!!", fromJust, read, undefined, toEnum], within: []}
     - {name: [unsafePerformIO, unsafeCoerce, trace, traceShow], within: []}
     # A test may stop when its own data is wrong.
-    - {name: error, within: ["**.*Test"]}
+    - {name: error, within: ["**.*Test", "**.Sample"]}
