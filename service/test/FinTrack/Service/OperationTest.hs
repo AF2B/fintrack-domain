@@ -3,7 +3,7 @@ module FinTrack.Service.OperationTest (tests) where
 import Control.Concurrent.Async (wait, withAsync)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Concurrent.STM (atomically, check, newTVarIO, readTVar, writeTVar)
-import Control.Monad (when)
+import Control.Monad (replicateM, when)
 import Data.Aeson ((.=))
 import Data.Aeson qualified as Json
 import Data.Aeson.Types (parseMaybe)
@@ -20,8 +20,8 @@ import FinTrack.Service.Report qualified as Report
 import FinTrack.Service.Server qualified as Server
 import FinTrack.Service.Settings (Address (..))
 import Network.HTTP.Client qualified as Http
-import Network.HTTP.Types (status200)
-import Network.Wai (responseLBS, strictRequestBody)
+import Network.HTTP.Types (status200, status413)
+import Network.Wai (Application, responseLBS, strictRequestBody)
 import Network.Wai.Handler.Warp (testWithApplication)
 import System.IO (SeekMode (AbsoluteSeek), hSeek)
 import System.IO.Temp (withSystemTempFile)
@@ -41,6 +41,7 @@ tests =
         second' <- Identifier.new
         assertBool "two are never the same" (first' /= second')
     , testCase "a server finishes the requests in progress before it ends" endsCleanly
+    , testCase "a file that is refused before it arrives still gets its answer" refusesLargeBodies
     ]
 
 writesLines :: IO ()
@@ -84,22 +85,44 @@ reportsErrors = do
 
 endsCleanly :: IO ()
 endsCleanly = do
-  isStopped <- newTVarIO False
-  listening <- newEmptyMVar
   started <- newEmptyMVar
   mayAnswer <- newEmptyMVar
   let slow _ respond = putMVar started () >> takeMVar mayAnswer >> respond (responseLBS status200 [] "done")
-      port = 18099
-      logger = Log.custom (\_ message _ -> when (message == "listening") (putMVar listening ()))
+  withServer 18099 slow $ \address stop -> do
+    manager <- Http.newManager Http.defaultManagerSettings
+    withAsync (Http.httpLbs (Http.parseRequest_ address) manager) $ \request -> do
+      takeMVar started
+      stop
+      putMVar mayAnswer ()
+      response <- wait request
+      Http.responseBody response @?= "done"
+
+refusesLargeBodies :: IO ()
+refusesLargeBodies = withServer 18098 refusing $ \address _ -> do
   manager <- Http.newManager Http.defaultManagerSettings
-  withAsync
-    (Server.serveUntil (readTVar isStopped >>= check) logger [(Address "127.0.0.1" port, slow)])
-    $ \server -> do
-      takeMVar listening
-      withAsync (Http.httpLbs (Http.parseRequest_ ("http://127.0.0.1:" <> show port)) manager) $ \request -> do
-        takeMVar started
-        atomically (writeTVar isStopped True)
-        putMVar mayAnswer ()
-        response <- wait request
-        Http.responseBody response @?= "done"
-        wait server
+  let upload =
+        (Http.parseRequest_ address)
+          { Http.method = "POST"
+          , Http.requestBody = Http.RequestBodyLBS (LazyBytes.replicate fiveMegabytes 'x')
+          }
+  -- A connection that breaks does not break every time.
+  answers <- replicateM 10 (Http.responseStatus <$> Http.httpLbs upload manager)
+  answers @?= replicate 10 status413
+ where
+  refusing _ respond = respond (responseLBS status413 [] "")
+  fiveMegabytes = 5 * 1024 * 1024
+
+-- | Runs a scenario with the address of a server and what asks it to stop. It ends after
+-- the server does.
+withServer :: Int -> Application -> (String -> IO () -> IO ()) -> IO ()
+withServer port application scenario = do
+  isStopped <- newTVarIO False
+  listening <- newEmptyMVar
+  let logger = Log.custom (\_ message _ -> when (message == "listening") (putMVar listening ()))
+      stop = atomically (writeTVar isStopped True)
+      serving = Server.serveUntil (readTVar isStopped >>= check) logger [(Address "127.0.0.1" port, application)]
+  withAsync serving $ \server -> do
+    takeMVar listening
+    scenario ("http://127.0.0.1:" <> show port) stop
+    stop
+    wait server

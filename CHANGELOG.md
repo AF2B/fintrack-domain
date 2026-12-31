@@ -2,6 +2,10 @@
 
 What each version brought. The newest one comes first.
 
+## v11 (2026-12-31)
+
+- A file above the limit is always answered with its reason: before, the connection could break and the person saw a network error
+
 ## v10 (2026-12-31)
 
 - A program can answer some requests by itself and send the others somewhere else, with the same identifier, log and metrics
