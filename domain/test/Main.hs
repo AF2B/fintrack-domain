@@ -9,6 +9,7 @@ import FinTrack.Table.DateTest qualified
 import FinTrack.Table.StatementTest qualified
 import FinTrack.Table.TextTest qualified
 import FinTrack.Table.WorkbookTest qualified
+import FinTrack.Table.WritingTest qualified
 import Test.Tasty (defaultMain, testGroup)
 
 main :: IO ()
@@ -24,4 +25,5 @@ main =
       , FinTrack.Table.TextTest.tests
       , FinTrack.Table.StatementTest.tests
       , FinTrack.Table.WorkbookTest.tests
+      , FinTrack.Table.WritingTest.tests
       ]

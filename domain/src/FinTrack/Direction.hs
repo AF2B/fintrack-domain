@@ -11,6 +11,7 @@ where
 import Data.Aeson (FromJSON (..), ToJSON (..), withText)
 import Data.List (find)
 import Data.Text (Text)
+import Web.HttpApiData (FromHttpApiData (..))
 
 -- | The directions money can take.
 data Direction
@@ -46,3 +47,6 @@ instance FromJSON Direction where
 instance ToJSON Direction where
   toJSON = toJSON . code
   toEncoding = toEncoding . code
+
+instance FromHttpApiData Direction where
+  parseUrlPiece = maybe (Left "unknown direction") Right . parse

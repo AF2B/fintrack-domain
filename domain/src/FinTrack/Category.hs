@@ -34,6 +34,7 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.UUID.Types (UUID)
 import Data.UUID.Types qualified as UUID
+import Web.HttpApiData (FromHttpApiData (..))
 
 -- | Identifies a category.
 data Category
@@ -161,6 +162,9 @@ instance ToJSONKey Category where
 
 instance FromJSONKey Category where
   fromJSONKey = FromJSONKeyTextParser (maybe (fail "unknown category") pure . parse)
+
+instance FromHttpApiData Category where
+  parseUrlPiece = maybe (Left "unknown category") Right . parse
 
 instance ToJSON Info where
   toJSON info =

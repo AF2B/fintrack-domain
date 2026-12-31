@@ -37,7 +37,7 @@ import FinTrack.Service.Metrics qualified as Metrics
 import FinTrack.Service.Problem qualified as Problem
 import GHC.Clock (getMonotonicTime)
 import GHC.Generics (Generic)
-import Network.HTTP.Types (Method, statusCode)
+import Network.HTTP.Types (Method, hAccept, statusCode)
 import Network.Wai (Middleware, Request (..), mapResponseHeaders, responseStatus)
 import Servant.API
 import Servant.Server hiding (respond, route)
@@ -117,7 +117,8 @@ identify next request respond = do
   identifier <-
     maybe Identifier.new pure (lookup requestIdHeader (requestHeaders request) >>= Uuid.fromASCIIBytes)
   let header = (requestIdHeader, Uuid.toASCIIBytes identifier)
-      others = filter ((/= requestIdHeader) . fst) (requestHeaders request)
+      -- Each route answers in one format, whatever the caller prefers.
+      others = filter ((`notElem` [requestIdHeader, hAccept]) . fst) (requestHeaders request)
   next request{requestHeaders = header : others} (respond . mapResponseHeaders (header :))
 
 -- | Records and logs every request.

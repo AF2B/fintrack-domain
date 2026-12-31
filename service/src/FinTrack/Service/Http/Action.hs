@@ -8,12 +8,15 @@ module FinTrack.Service.Http.Action
   , orRefuse
   , orElse
   , logged
+  , concurrently
+  , forConcurrently
   )
 where
 
-import Control.Monad.Except (ExceptT, runExceptT, throwError)
+import Control.Concurrent.Async qualified as Async
+import Control.Monad.Except (ExceptT, liftEither, runExceptT, throwError)
 import Control.Monad.IO.Class (liftIO)
-import Control.Monad.Reader (ReaderT, asks, runReaderT)
+import Control.Monad.Reader (ReaderT, ask, asks, runReaderT)
 import Data.Text (Text)
 import FinTrack.Service.Log (Logger)
 import FinTrack.Service.Problem (Failure, Problem)
@@ -53,3 +56,17 @@ orElse value problem = maybe (refuse problem) pure value
 -- | Writes to the log of the request.
 logged :: (Logger -> IO ()) -> Action ()
 logged write = asks (.logger) >>= liftIO . write
+
+-- | Runs two actions at the same time. When both are refused, the first one explains.
+concurrently :: Action a -> Action b -> Action (a, b)
+concurrently first second = do
+  context <- ask
+  (one, other) <- liftIO (Async.concurrently (run context first) (run context second))
+  (,) <$> liftEither one <*> liftEither other
+
+-- | Runs an action for each item, all at the same time. It is for the few items that
+-- the program itself chooses.
+forConcurrently :: (Traversable list) => list a -> (a -> Action b) -> Action (list b)
+forConcurrently items action = do
+  context <- ask
+  liftIO (Async.forConcurrently items (run context . action)) >>= traverse liftEither

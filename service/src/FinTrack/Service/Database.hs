@@ -14,6 +14,8 @@ module FinTrack.Service.Database
   , Write
   , write
   , writeFor
+  , Keeping (..)
+  , writeOrTry
   , refuse
   , query
 
@@ -35,12 +37,13 @@ module FinTrack.Service.Database
   , Row
   , column
   , optionalColumn
+  , parsedColumn
   , manyColumn
   )
 where
 
 import Control.Exception (Exception (..), bracket, throwIO)
-import Control.Monad.Except (ExceptT, catchError, runExceptT, throwError)
+import Control.Monad.Except (ExceptT, catchError, runExceptT, throwError, withExceptT)
 import Control.Monad.Trans.Class (lift)
 import Data.ByteString (ByteString)
 import Data.Functor.Contravariant ((>$<))
@@ -144,6 +147,20 @@ writeFor database owner action =
   lockOwner :: Query Bool
   lockOwner = theRow "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0)) IS NULL" (value owner) column
 
+-- | Whether a change stays.
+data Keeping
+  = Keep
+  | -- | everything is checked, and then undone
+    OnlyTry
+  deriving stock (Eq, Show)
+
+-- | Changes the data of an owner, or only finds out whether the change is possible.
+writeOrTry :: Keeping -> Database -> Owner -> Write refusal () -> IO (Either refusal ())
+writeOrTry Keep database owner action = writeFor database owner action
+writeOrTry OnlyTry database owner action =
+  either (maybe (Right ()) Left) Right
+    <$> writeFor database owner (withExceptT Just action >> refuse Nothing)
+
 -- | Gives up a change, with the reason.
 refuse :: refusal -> Write refusal a
 refuse = throwError
@@ -244,6 +261,14 @@ column = Decoders.column (Decoders.nonNullable decoder)
 -- | The next column of a row, which may be null.
 optionalColumn :: (Column a) => Row (Maybe a)
 optionalColumn = Decoders.column (Decoders.nullable decoder)
+
+-- | Reads a column that holds the code of something.
+parsedColumn
+  :: Text
+  -- ^ what the code names, to report one that nothing has
+  -> (Text -> Maybe a)
+  -> Row a
+parsedColumn name parse = Decoders.column (Decoders.nonNullable (parsed name parse))
 
 -- | The next column of a row, which is an array.
 manyColumn :: (Column a) => Row [a]

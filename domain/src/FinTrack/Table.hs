@@ -9,12 +9,14 @@ module FinTrack.Table
   , Cell (..)
   , cellAt
   , TableError (..)
+  , explain
   , maximumRows
   )
 where
 
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as Bytes
+import Data.Text (Text)
 import FinTrack.Table.Archive qualified as Archive
 import FinTrack.Table.Compound qualified as Compound
 import FinTrack.Table.Document qualified as Document
@@ -32,3 +34,10 @@ readSheets content
       if Document.isDocument archive then Document.readSheets archive else Workbook.readSheets archive
   | Compound.signature `Bytes.isPrefixOf` content = OldWorkbook.readSheets content
   | otherwise = Plain.readSheets content
+
+-- | Tells the person what is wrong with a whole file.
+explain :: TableError -> Text
+explain = \case
+  Unreadable _ -> "não é uma planilha que o FinTrack consiga abrir"
+  Protected -> "a planilha tem senha: salve uma cópia sem senha"
+  TooLong -> "a planilha é longa demais: divida em arquivos menores"

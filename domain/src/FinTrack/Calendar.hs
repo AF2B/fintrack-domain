@@ -43,6 +43,7 @@ import Data.Text.Read qualified as Read
 import Data.Time.Calendar (Day)
 import Data.Time.Calendar qualified as Time
 import Data.Time.Calendar.Month qualified as Time
+import Web.HttpApiData (FromHttpApiData (..))
 
 -- | The first and the last year accepted from outside. They leave room for any plan
 -- in months.
@@ -204,9 +205,15 @@ instance ToJSONKey Month where
 instance FromJSONKey Month where
   fromJSONKey = FromJSONKeyTextParser (maybe (fail "not a month such as 2026-04") pure . parseMonth)
 
+instance FromHttpApiData Month where
+  parseUrlPiece = maybe (Left "not a month such as 2026-04") Right . parseMonth
+
 instance FromJSON Date where
   parseJSON = withText "Date" $ maybe (fail "not a day such as 2026-04-15") pure . parseDate
 
 instance ToJSON Date where
   toJSON = toJSON . renderDate
   toEncoding = toEncoding . renderDate
+
+instance FromHttpApiData Date where
+  parseUrlPiece = maybe (Left "not a day such as 2026-04-15") Right . parseDate

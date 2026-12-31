@@ -4,7 +4,8 @@
 -- request by them: the raw path may carry an identifier of a person, and each distinct
 -- value would create a new series.
 module FinTrack.Service.Http.Routes
-  ( Route
+  ( Route (..)
+  , Segment (..)
   , Routes (..)
   , patternOf
   )
@@ -26,6 +27,7 @@ data Route = Route
   , segments :: [Segment]
   }
 
+-- | A part of the path of a route: what is written as it is, or the name of a value.
 data Segment
   = Literal Text
   | Parameter Text

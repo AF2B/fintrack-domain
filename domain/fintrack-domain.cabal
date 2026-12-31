@@ -35,7 +35,9 @@ library
     FinTrack.Table
     FinTrack.Table.Amount
     FinTrack.Table.Date
+    FinTrack.Table.Header
     FinTrack.Table.Name
+    FinTrack.Table.Writing
 
   other-modules:
     FinTrack.Table.Archive
@@ -57,6 +59,7 @@ library
     , aeson              ^>=2.2
     , bytestring         ^>=0.12
     , containers         ^>=0.7
+    , http-api-data      >=0.6 && <0.8
     , scientific         ^>=0.3
     , tagsoup            ^>=0.14
     , text               ^>=2.1
@@ -83,6 +86,7 @@ test-suite fintrack-domain-test
     FinTrack.Table.StatementTest
     FinTrack.Table.TextTest
     FinTrack.Table.WorkbookTest
+    FinTrack.Table.WritingTest
 
   build-depends:
     , aeson           ^>=2.2

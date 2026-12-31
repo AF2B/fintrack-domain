@@ -34,6 +34,7 @@ library
     FinTrack.Service.Http
     FinTrack.Service.Http.Action
     FinTrack.Service.Http.Combinators
+    FinTrack.Service.Http.File
     FinTrack.Service.Http.Routes
     FinTrack.Service.Identifier
     FinTrack.Service.Log
@@ -51,7 +52,7 @@ library
     , async                  ^>=2.2
     , bytestring             ^>=0.12
     , containers             ^>=0.7
-    , crypton                >=1.0  && <1.2
+    , crypton                ^>=2.3
     , fintrack-domain
     , hasql                  ^>=2.2
     , hasql-pool             ^>=1.7
@@ -76,6 +77,24 @@ library
     , uuid-types             ^>=1.0
     , wai                    ^>=3.2
     , warp                   ^>=3.4
+
+-- What the tests of every service need.
+library testing
+  import:          shared
+  visibility:      public
+  hs-source-dirs:  testing
+  exposed-modules: FinTrack.Service.Testing
+  build-depends:
+    , aeson            ^>=2.2
+    , bytestring       ^>=0.12
+    , fintrack-service
+    , http-types       ^>=0.12
+    , tasty            ^>=1.5
+    , tasty-hunit      ^>=0.10
+    , text             ^>=2.1
+    , uuid-types       ^>=1.0
+    , wai              ^>=3.2
+    , wai-extra        ^>=3.1
 
 test-suite fintrack-service-test
   import:         shared

@@ -3,5 +3,7 @@
 
 # Functions that stop the program instead of returning a failure.
 - functions:
-    - {name: [head, tail, init, last, "!!", fromJust, read, error, undefined, toEnum], within: []}
+    - {name: [head, tail, init, last, "!!", fromJust, read, undefined, toEnum], within: []}
     - {name: [unsafePerformIO, unsafeCoerce, trace, traceShow], within: []}
+    # A test may stop when its own data is wrong.
+    - {name: error, within: ["**.*Test"]}
