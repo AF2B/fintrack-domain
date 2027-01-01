@@ -1,0 +1,54 @@
+;; What every service has. The configuration of each one goes over this one: see
+;; fintrack.service.settings.
+{:fintrack/log
+ {:level       #setting [:level "LOG_LEVEL" "info"]
+  :destination #setting [:report "SENTRY_DSN" nil]
+  :environment #setting [:text "ENVIRONMENT" "development"]}
+
+ :service/namespaces
+ [borba.interceptors.component
+  borba.handlers.component
+  borba.routes.component
+  borba.server.component
+  fintrack.service.component]
+
+ :ig/system
+ {:fintrack/clock   #setting [:zone "TIME_ZONE" "America/Sao_Paulo"]
+  :fintrack/metrics {}
+  :fintrack/jetty   {}
+
+  :fintrack/error-response {}
+
+  :fintrack/observer
+  {:metrics #ig/ref :fintrack/metrics}
+
+  :service/components
+  {:clock #ig/ref :fintrack/clock}
+
+  :service/interceptors
+  {:components #ig/ref :service/components}
+
+  :service/handlers
+  {:components     #ig/ref :service/components
+   :interceptors   #ig/ref :service/interceptors
+   :error-response #ig/ref :fintrack/error-response}
+
+  :http/routes
+  {:handlers     #ig/ref :service/handlers
+   :interceptors #ig/ref :service/interceptors
+   :routes       [["/healthz" :get :health/alive]
+                  ["/readyz" :get :health/ready]]}
+
+  [:fintrack/public :server/http]
+  {:routes            #ig/ref :http/routes
+   :interceptors      #ig/ref :fintrack/observer
+   :container-options #ig/ref :fintrack/jetty
+   :stop-timeout-ms   20000}
+
+  :fintrack/admin-routes
+  {:metrics #ig/ref :fintrack/metrics}
+
+  [:fintrack/admin :server/http]
+  {:routes            #ig/ref :fintrack/admin-routes
+   :container-options #ig/ref :fintrack/jetty
+   :stop-timeout-ms   1000}}}

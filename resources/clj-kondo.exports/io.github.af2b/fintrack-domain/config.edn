@@ -1,0 +1,1 @@
+{:lint-as {fintrack.result/attempt clojure.core/let}}
