@@ -2,6 +2,11 @@
 
 What each version brought. The newest one comes first.
 
+## v15 (2027-01-01)
+
+- `fields/part` reads the part of an answer that matters, and ignores what another service starts to tell
+- `result/at-once` runs steps at the same time and stops at the first failure
+
 ## v14 (2027-01-01)
 
 - `identifier/named` makes an identifier from a name, the same one in every program

@@ -99,3 +99,9 @@
       {:first-one 1}              fields/wrong
       []                          fields/wrong
       {:first_one "1"}            fields/wrong)))
+
+(deftest what-another-service-starts-to-tell-is-ignored
+  (let [reader (fields/part {:total-cents (fields/required fields/integer)})]
+    (is (= {:total-cents 5} (reader {:total_cents 5 :new "x"})))
+    (is (fields/wrong? (reader {:new "x"})))
+    (is (fields/wrong? (reader [5])))))
