@@ -3,7 +3,7 @@
    in version 7: an index of a database grows at its end."
   (:import
    (java.nio ByteBuffer)
-   (java.security SecureRandom)
+   (java.security MessageDigest SecureRandom)
    (java.util UUID)))
 
 (set! *warn-on-reflection* true)
@@ -14,6 +14,10 @@
 (def ^:private random-high-mask 0x0FFF)
 (def ^:private variant-bits Long/MIN_VALUE)
 (def ^:private random-low-mask 0x3FFFFFFFFFFFFFFF)
+
+(def ^:private uuid-length 16)
+(def ^:private named-version-bits (bit-shift-left 5 12))
+(def ^:private outside-the-version (bit-not 0xF000))
 
 (def ^:private ^SecureRandom random (SecureRandom.))
 
@@ -43,6 +47,24 @@
   (let [random-bytes (byte-array random-length)]
     (.nextBytes random random-bytes)
     (at (System/currentTimeMillis) random-bytes)))
+
+(defn named
+  "Returns the identifier of a place inside another one, as RFC 9562 defines in
+   version 5: the same place always gives the same one.
+   - space: the identifier that the place belongs to
+   - place: a number"
+  ^UUID [^UUID space place]
+  (let [source (-> (ByteBuffer/allocate (+ uuid-length Long/BYTES))
+                   (.putLong (.getMostSignificantBits space))
+                   (.putLong (.getLeastSignificantBits space))
+                   (.putLong (long place))
+                   (.array))
+        digest (ByteBuffer/wrap (.digest (MessageDigest/getInstance "SHA-1")
+                                         source))
+        high   (.getLong digest)
+        low    (.getLong digest)]
+    (UUID. (bit-or (bit-and high outside-the-version) named-version-bits)
+           (bit-or (bit-and low random-low-mask) variant-bits))))
 
 (defn parse
   "Reads an identifier in its usual form, or returns nil. The platform also

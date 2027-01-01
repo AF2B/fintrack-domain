@@ -63,6 +63,10 @@
   [value]
   (data-response status-created value))
 
+(def recorded
+  "The answer of what was created and has nothing to tell."
+  {:status status-created})
+
 (def done
   "The answer of what was done and has nothing to tell."
   {:status status-no-content})

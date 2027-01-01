@@ -27,7 +27,7 @@ wrong comes back as a value, the left of an Either.
 | `fintrack.calendar` | days and months without a time zone |
 | `fintrack.category` | 22 built-in categories, and the custom ones |
 | `fintrack.direction` | money that comes in or goes out |
-| `fintrack.identifier` | identifiers in the order of time, or from a name |
+| `fintrack.identifier` | identifiers in the order of time, or of a place inside another one |
 | `fintrack.result` | `attempt`, a `let` that stops at the first failure |
 | `fintrack.table` | reads spreadsheets and statements: `.xlsx`, `.xlsm`, `.xls`, `.ods`, `.ofx`, `.csv`, `.tsv`, `.txt` |
 | `fintrack.table.header` | finds the columns of a file by their names |

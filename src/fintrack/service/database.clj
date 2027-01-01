@@ -55,15 +55,31 @@
   "The type of an array of each class."
   {UUID      "uuid"
    Long      "int8"
+   Integer   "int8"
    String    "text"
    Boolean   "bool"
    LocalDate "date"
-   Instant   "timestamptz"})
+   Instant   "timestamptz"
+   byte/1    "bytea"})
+
+(defn- array-type
+  ^String [value]
+  (or (array-types (class value))
+      (throw (ex-info "no type of array for the class of the value"
+                      {:class (class value)}))))
 
 (defn- untyped-array
   "An array without any value does not tell its type: the statement does."
   [size]
   (str "{" (str/join "," (repeat size "NULL")) "}"))
+
+(defn- array-of
+  "Returns the values as the driver takes them in an array. It does not take
+   files in an array of anything."
+  ^objects [values known]
+  (if (bytes? known)
+    (into-array byte/1 values)
+    (object-array values)))
 
 (extend-protocol prepare/SettableParameter
   YearMonth
@@ -77,12 +93,12 @@
   IPersistentVector
   (set-parameter [values ^PreparedStatement statement ^long index]
     (let [found (mapv column-value values)]
-      (if-let [known (first (remove nil? found))]
+      (if-some [known (first (remove nil? found))]
         (.setArray statement
                    index
                    (.createArrayOf (.getConnection statement)
-                                   ^String (array-types (class known))
-                                   (object-array found)))
+                                   (array-type known)
+                                   (array-of found known)))
         (.setObject statement
                     index
                     (untyped-array (count found))
@@ -136,13 +152,19 @@
         values       (vec values)]
     (into [sql] (map values) places)))
 
+(def ^:private reading-options
+  {:builder-fn (fn [result options]
+                 (rs/as-unqualified-modified-maps
+                  result
+                  (assoc options :label-fn #(str/replace % "_" "-"))))})
+
 (defn rows
   "Runs a statement and returns its rows.
    - transaction: the transaction
    - statement: the statement with its values"
   [transaction
    statement]
-  (sql/execute! transaction (prepared statement)))
+  (sql/execute! transaction (prepared statement) reading-options))
 
 (defn row
   "Runs a statement and returns its first row, or nil.
@@ -150,7 +172,7 @@
    - statement: the statement with its values"
   [transaction
    statement]
-  (sql/execute-one! transaction (prepared statement)))
+  (sql/execute-one! transaction (prepared statement) reading-options))
 
 (defn value
   "Runs a statement that gives one column, and returns it from the first row, or
