@@ -1,0 +1,25 @@
+;; The lint every Borba repository follows. `make lint` fails on any warning.
+;;
+;; A library that has macros ships the configuration that teaches clj-kondo
+;; about them in resources/clj-kondo.exports/io.github.af2b/<the repository>/.
+;; The lint of the library reads it from here, and the projects that depend on
+;; it import it. Where there is none, the path is ignored.
+{:config-paths ["../resources/clj-kondo.exports/io.github.af2b/fintrack-domain"]
+
+ :linters
+ {:missing-docstring            {:level :warning}
+  :refer-all                    {:level :error}
+  :use                          {:level :error}
+  :refer                        {:level :warning
+                                 :exclude [clojure.test]}
+  :unsorted-required-namespaces {:level :warning}
+  :shadowed-var                 {:level :warning}
+  :unused-namespace             {:level :warning}
+  :unused-private-var           {:level :warning}
+  :unused-binding               {:level :warning}
+  :used-underscored-binding     {:level :warning}
+  :redundant-fn-wrapper         {:level :warning}
+  :single-key-in                {:level :warning}}
+
+ :output
+ {:exclude-files ["^target/" "^\\.cpcache/"]}}

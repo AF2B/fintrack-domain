@@ -2,6 +2,12 @@
 
 What each version brought. The newest one comes first.
 
+## v13 (2027-01-01)
+
+- The vocabulary and the ground of the services are written in Clojure, over the Borba framework, with the same rules, formats of file and answers
+- A service is a configuration: routes, components and settings are data, and every setting that is wrong is told at once
+- A broken Excel file of 1997 to 2003 never stops the program: a number of a text above the limit of an integer did
+
 ## v12 (2026-12-31)
 
 - A restart of the database is not noticed by who uses the application: before, the first requests after it failed

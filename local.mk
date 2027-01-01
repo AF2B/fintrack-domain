@@ -13,6 +13,6 @@ db-down: ## Stop the local PostgreSQL and delete its data
 	docker compose down --volumes
 
 test-integration: db-up ## Run every test, the ones that need PostgreSQL included
-	TEST_DATABASE_URL="$(TEST_DB)" cabal test all $(STRICT) --test-show-details=direct
+	TEST_DATABASE_URL="$(TEST_DB)" clojure -M:test
 
 ci: test-integration

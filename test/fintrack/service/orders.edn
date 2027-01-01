@@ -1,0 +1,23 @@
+;; A service that only the tests know.
+{:service/namespaces [fintrack.service.orders]
+
+ :ig/system
+ {:service/components {:time-limit-ms 1000}
+
+  :http/routes
+  {:routes [["/orders/recent" :get :order/recent]
+            ["/orders/:id" :get :order/find]
+            ["/orders" :post :order/create]
+            ["/files" :put :file/upload]
+            ["/imports" :post :file/import]
+            ["/search" :get :order/search]
+            ["/break" :get :order/break]
+            ["/wait" :get :order/wait]]}
+
+  [:fintrack/public :server/http]
+  {:host #setting [:host "LISTEN_ADDRESS" ":8081"]
+   :port #setting [:port "LISTEN_ADDRESS" ":8081"]}
+
+  [:fintrack/admin :server/http]
+  {:host #setting [:host "ADMIN_ADDRESS" "127.0.0.1:9091"]
+   :port #setting [:port "ADMIN_ADDRESS" "127.0.0.1:9091"]}}}
