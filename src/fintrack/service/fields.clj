@@ -153,3 +153,16 @@
                 {}
                 named)
         wrong))))
+
+(defn part
+  "Returns a reader of the part of an object that matters, as `object` does, but
+   which ignores the names that it does not know. It is for the answer of
+   another service, which may start to tell more at any time.
+   - fields: the fields, as `object` takes them"
+  [fields]
+  (let [read-part (object fields)
+        names     (mapv (comp keyword json/field-name) (keys fields))]
+    (fn [value]
+      (read-part (if (map? value)
+                   (select-keys value names)
+                   value)))))

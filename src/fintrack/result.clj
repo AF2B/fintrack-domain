@@ -42,3 +42,12 @@
                              result)))))
           []
           items))
+
+(defn at-once
+  "Runs every step at the same time, and returns what they gave as a vector, in
+   the order of the steps, or the failure of the first of them that failed. It
+   waits for all of them until there is a failure.
+   - steps: functions without arguments that may fail"
+  [& steps]
+  ;; All of them start before the first one is waited for.
+  (attempt-all deref (mapv future-call steps)))
