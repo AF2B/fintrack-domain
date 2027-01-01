@@ -3,6 +3,7 @@
    [borba.railway :as railway]
    [clojure.test :refer [are deftest is]]
    [fintrack.service.fields :as fields]
+   [fintrack.service.json :as json]
    [fintrack.service.settings :as settings]))
 
 (defn- load-with
@@ -74,6 +75,18 @@
 (deftest the-address-of-sentry-has-a-key-and-a-project
   (is (= {:url "https://errors.example/api/12/envelope/" :key "abc"}
          (setting :report "https://abc@errors.example/12"))))
+
+(deftest a-direction-and-a-category-are-written-as-they-are-read
+  (let [entry  {:direction :income :category "mercado" :cause :statement}
+        reader (fields/object {:direction (fields/required fields/direction)
+                               :category  (fields/required fields/category)
+                               :cause     (fields/optional fields/text)})]
+    (is (= {:direction "entrada" :category "mercado" :cause "statement"}
+           (json/parse (json/write entry))))
+    (is (= {:direction :income :category "mercado" :cause "statement"}
+           (reader (json/parse (json/write entry)))))
+    (is (fields/wrong? (reader {:direction "income" :category "mercado"})))
+    (is (fields/wrong? (reader {:direction "saida" :category "none"})))))
 
 (deftest an-object-has-only-the-fields-that-it-knows
   (let [pair (fields/object {:first-one (fields/default fields/integer 0)

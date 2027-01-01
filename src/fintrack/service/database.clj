@@ -8,14 +8,15 @@
      [\"SELECT id FROM orders WHERE owner_id = $1 AND day < $2\" owner day]
 
    A value may be a day, a month, which is its first day, a keyword, which is
-   its name, or a vector, which is an array. A row is a map with the names of
-   the columns in kebab-case."
+   the text that fintrack.service.code gives it, or a vector, which is an array.
+   A row is a map with the names of the columns in kebab-case."
   (:require
    [borba.railway :as railway]
    [borba.sql-client :as sql]
    [borba.sql-client.pool :as pool]
    [clojure.string :as str]
    [fintrack.calendar :as calendar]
+   [fintrack.service.code :as code]
    [fintrack.service.log :as log]
    [integrant.core :as ig]
    [next.jdbc :as jdbc]
@@ -47,7 +48,7 @@
   [value]
   (cond
     (instance? YearMonth value) (calendar/first-day value)
-    (keyword? value)            (name value)
+    (keyword? value)            (code/text value)
     :else                       value))
 
 (def ^:private array-types
@@ -70,8 +71,8 @@
     (.setObject statement index (calendar/first-day month)))
 
   Keyword
-  (set-parameter [code ^PreparedStatement statement ^long index]
-    (.setString statement index (name code)))
+  (set-parameter [value ^PreparedStatement statement ^long index]
+    (.setString statement index (code/text value)))
 
   IPersistentVector
   (set-parameter [values ^PreparedStatement statement ^long index]

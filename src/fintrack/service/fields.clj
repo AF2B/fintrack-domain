@@ -14,6 +14,8 @@
    of who sends it, which silence would hide."
   (:require
    [fintrack.calendar :as calendar]
+   [fintrack.category :as category]
+   [fintrack.direction :as direction]
    [fintrack.identifier :as identifier]
    [fintrack.service.json :as json]))
 
@@ -66,6 +68,14 @@
 (def month
   "Reads a month, such as 2026-04."
   (of-text calendar/parse-month))
+
+(def direction
+  "Reads whether money comes in or goes out."
+  (of-text direction/parse))
+
+(def category
+  "Reads the code of a category."
+  (of-text category/parse))
 
 (def whole-text
   "Reads a whole number that an address writes, such as 20."

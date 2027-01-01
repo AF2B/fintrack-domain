@@ -42,7 +42,7 @@ rules.
 | `settings` | settings from the environment, checked at the start |
 | `component` | the clock, the metrics, the health and the answers to an error |
 | `http` | what a handler takes from a request: owner, body, path and query |
-| `fields`, `json`, `file`, `problem` | bodies with names and types, files, and RFC 9457 errors |
+| `fields`, `json`, `code`, `file`, `problem` | bodies with names and types, files, and RFC 9457 errors |
 | `database` | PostgreSQL: pool, transactions and one turn for each owner |
 | `migration` | migrations inside one transaction |
 | `client` | calls between services, with a time limit |

@@ -153,7 +153,7 @@
                            " $2::bigint[] AS again, '?' AS mark,"
                            " $9::text AS absent, '{\"a\":1}'::bytea AS content")
                       [one nil] [1 2] ["a,\"b" "{"] [day april]
-                      april :income
+                      april :expense
                       [nil nil] []
                       nil]))]
         (is (= {:ids         [one nil]
@@ -161,7 +161,7 @@
                 :codes       ["a,\"b" "{"]
                 :days        [day (calendar/first-day april)]
                 :month-start (calendar/first-day april)
-                :code        "income"
+                :code        "saida"
                 :nobody      [nil nil]
                 :empty       []
                 :again       [1 2]

@@ -7,13 +7,16 @@
      {\"amount_cents\": 150, \"archived\": true}
 
    A key that is a string, such as the code of a category, is data, and stays
-   as it is."
+   as it is. A value that is a keyword is written as fintrack.service.code
+   tells."
   (:require
    [borba.handlers.json :as json]
    [clojure.string :as str]
+   [fintrack.service.code :as code]
    [jsonista.core :as jsonista])
   (:import
-   (com.fasterxml.jackson.core JsonProcessingException)
+   (clojure.lang Keyword)
+   (com.fasterxml.jackson.core JsonGenerator JsonProcessingException)
    (com.fasterxml.jackson.databind ObjectMapper)))
 
 (set! *warn-on-reflection* true)
@@ -30,8 +33,13 @@
       (str/replace #"\?$" "")
       (str/replace "-" "_")))
 
+(defn- write-keyword!
+  [value ^JsonGenerator generator]
+  (.writeString generator (code/text value)))
+
 (def ^:private ^ObjectMapper mapper
-  (jsonista/object-mapper {:encode-key-fn field-name}))
+  (jsonista/object-mapper {:encode-key-fn field-name
+                           :encoders      {Keyword write-keyword!}}))
 
 (defn write
   "Returns the JSON of a value, as bytes.
