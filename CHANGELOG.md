@@ -2,6 +2,14 @@
 
 What each version brought. The newest one comes first.
 
+## v14 (2027-01-01)
+
+- `identifier/named` makes an identifier from a name, the same one in every program
+- A list of files and a list of counts are stored as the other lists
+- A list that starts with false is stored as it is: before, it became empty values
+- A column whose name ends in a number keeps its name, such as `quantity_e4`
+- `http/recorded` answers what was created and has nothing to tell
+
 ## v13 (2027-01-01)
 
 - The vocabulary and the ground of the services are written in Clojure, over the Borba framework, with the same rules, formats of file and answers

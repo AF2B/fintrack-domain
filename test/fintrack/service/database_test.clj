@@ -151,11 +151,16 @@
                            " $5::date AS month_start, $6::text AS code,"
                            " $7::uuid[] AS nobody, $8::text[] AS empty,"
                            " $2::bigint[] AS again, '?' AS mark,"
-                           " $9::text AS absent, '{\"a\":1}'::bytea AS content")
+                           " $9::text AS absent, '{\"a\":1}'::bytea AS content,"
+                           " $10::bytea[] AS files, $11::bigint[] AS counts,"
+                           " 1::bigint AS quantity_e4,"
+                           " $12::boolean[] AS truths")
                       [one nil] [1 2] ["a,\"b" "{"] [day april]
                       april :expense
                       [nil nil] []
-                      nil]))]
+                      nil
+                      [(.getBytes "file" "UTF-8")] [(count "abc")]
+                      [false true]]))]
         (is (= {:ids         [one nil]
                 :numbers     [1 2]
                 :codes       ["a,\"b" "{"]
@@ -166,8 +171,12 @@
                 :empty       []
                 :again       [1 2]
                 :mark        "?"
-                :absent      nil}
-               (dissoc found :content)))
+                :absent      nil
+                :counts      [3]
+                :quantity-e4 1
+                :truths      [false true]}
+               (dissoc found :content :files)))
+        (is (= ["file"] (map #(String. ^bytes %) (:files found))))
         (is (= "{\"a\":1}" (String. ^bytes (:content found))))))))
 
 (deftest a-database-that-is-down-is-told-without-its-password
