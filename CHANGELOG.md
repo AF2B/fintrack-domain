@@ -2,6 +2,10 @@
 
 What each version brought. The newest one comes first.
 
+## v16 (2027-01-02)
+
+- A program puts its own configuration over the one of a service, such as a site in front of it
+
 ## v15 (2027-01-01)
 
 - `fields/part` reads the part of an answer that matters, and ignores what another service starts to tell

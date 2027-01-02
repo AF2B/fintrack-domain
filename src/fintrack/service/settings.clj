@@ -174,11 +174,12 @@
   "Reads the configuration of a service, over the one that every service has. A
    setting that is wrong leaves its problem there: see `check`.
    - environment: a map from the names of the variables to their values
-   - source: the name of the resource, such as fintrack/orders/config.edn"
+   - source: the name of the resource, such as fintrack/orders/config.edn, or a
+     vector of them, where each one goes over the ones before"
   [environment
    source]
   (transduce (map #(aero/read-config (io/resource %)
                                      {:environment environment}))
              (completing joined)
              {}
-             [base source]))
+             (cons base (if (vector? source) source [source]))))

@@ -149,7 +149,7 @@
   "Runs what the command line asks, and returns the exit status.
    - version: the version of the program
    - services: its services, each one with its :name, its :summary and the
-     resource of its :config
+     resource of its :config, or a vector of them, each one over the others
    - arguments: the words of the command line
    - environment: a map from the names of the variables to their values"
   [{:keys [version services]}
