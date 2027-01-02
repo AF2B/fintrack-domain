@@ -30,6 +30,14 @@
                   "LOG_LEVEL"      "warning"
                   "ENVIRONMENT"    ""}))))
 
+(deftest a-configuration-goes-over-another-one
+  (let [port-of (fn [source]
+                  (get-in (settings/read-config {} source)
+                          [:ig/system [:fintrack/public :server/http] :port]))]
+    (is (= 8081 (port-of "fintrack/service/orders.edn")))
+    (is (= 7000 (port-of ["fintrack/service/orders.edn"
+                          "fintrack/service/over.edn"])))))
+
 (deftest every-wrong-setting-is-told-and-never-its-value
   (is (= {:error    :invalid-settings
           :messages

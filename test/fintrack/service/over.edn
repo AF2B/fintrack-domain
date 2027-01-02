@@ -1,0 +1,2 @@
+;; What a program puts over the configuration of a service.
+{:ig/system {[:fintrack/public :server/http] {:port 7000}}}
