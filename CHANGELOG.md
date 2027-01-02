@@ -2,6 +2,10 @@
 
 What each version brought. The newest one comes first.
 
+## v17 (2027-01-02)
+
+- `migrate` tells its result in one line: before, it also wrote every setting of the database connection
+
 ## v16 (2027-01-02)
 
 - A program puts its own configuration over the one of a service, such as a site in front of it

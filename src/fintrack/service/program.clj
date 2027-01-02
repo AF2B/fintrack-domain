@@ -101,6 +101,8 @@
   [service
    _version
    environment]
+  ;; The result is one line: the log only tells what goes wrong.
+  (log/configure! {:level "warning"})
   (let [{:keys [directory steps]}
         (:fintrack/migrations
          (settings/read-config environment (:config service)))
